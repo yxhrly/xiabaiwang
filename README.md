@@ -26,7 +26,7 @@ xiabaiwang/
 │   └── rules.html          ← 完整规则页
 ├── server/src/xiabaiwang/  ← Java 服务端（Json / WordBook / Room / GameServer）
 ├── tools/wordpack/         ← C++ 词库编译器（main.cpp + CMakeLists.txt）
-├── wordpacks/              ← default.txt（主词库 **1255 词**）+ batch1/2/4.txt（分批素材）+ words.json（编译产物）
+├── wordpacks/              ← default.txt（主词库 **1845 词**）+ batch1..4.txt（分批素材）+ words.json（编译产物）
 └── scripts/                ← build / run / wordpack / merge-words / e2e-test / autotest / tunnel
 ```
 
@@ -76,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1    # 启动
 编译：
 
 ```powershell
-# 合并分批素材 → 去重 → 校验 ≥1000 词（当前 1255）
+# 合并分批素材 → 去重 → 校验 ≥1000 词（当前 1845）
 powershell -ExecutionPolicy Bypass -File scripts/merge-words.ps1
 
 # 优先用 C++ 工具（cmake 或 g++，任一可用即可）；没有 C++ 工具链时脚本自动用 PowerShell 回退生成同样格式的 JSON
