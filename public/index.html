@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>瞎掰王 · 多人联机</title>
+<style>
+  :root {
+    --bg1: #1a1033;
+    --bg2: #2d1b4e;
+    --bg3: #4a1e6b;
+    --card: rgba(255, 255, 255, 0.08);
+    --card-border: rgba(255, 255, 255, 0.14);
+    --text: #f4f0ff;
+    --muted: #b9aede;
+    --accent: #ff5e7a;
+    --accent2: #ffa14a;
+    --good: #3ddc97;
+    --gold: #ffd166;
+    --chief: #8b7cff;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, var(--bg3), transparent 60%),
+                radial-gradient(1000px 700px at 110% 20%, #6b21a8, transparent 55%),
+                linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+    color: var(--text);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 18px 60px; }
+  .wrap.wide { max-width: 980px; }
+  .fade { animation: fadeUp .4s ease both; }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .hero { text-align: center; margin: 20px 0 26px; }
+  .logo {
+    font-size: clamp(46px, 11vw, 84px);
+    font-weight: 900; letter-spacing: 6px;
+    background: linear-gradient(92deg, var(--accent), var(--accent2), var(--gold));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 10px 30px rgba(255, 94, 122, .35));
+  }
+  .tagline { color: var(--muted); font-size: 16px; margin-top: 6px; letter-spacing: 1px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 22px;
+    padding: 24px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 22px 50px rgba(0, 0, 0, .28);
+    margin-bottom: 18px;
+  }
+  .card h3 { font-size: 17px; margin-bottom: 14px; letter-spacing: 1px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .center { text-align: center; }
+
+  .btn {
+    display: inline-block; border: none; cursor: pointer;
+    border-radius: 999px; padding: 13px 28px;
+    font-size: 16px; font-weight: 700; letter-spacing: 1px;
+    color: #fff; background: rgba(255,255,255,.12);
+    transition: transform .15s ease, background .15s ease;
+    font-family: inherit;
+  }
+  .btn:hover { transform: translateY(-2px); background: rgba(255,255,255,.2); }
+  .btn:active { transform: scale(.97); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn-primary {
+    background: linear-gradient(92deg, var(--accent), var(--accent2));
+    box-shadow: 0 14px 30px rgba(255, 94, 122, .35);
+  }
+  .btn-primary:hover { background: linear-gradient(92deg, #ff728b, #ffb166); }
+  .btn.big { font-size: 19px; padding: 16px 40px; }
+  .btn.danger { background: rgba(255, 94, 122, .25); border: 1px solid rgba(255,94,122,.5); }
+  .btn.ghost { background: rgba(255,255,255,.08); border: 1px solid var(--card-border); }
+  .btn.warn { background: rgba(255, 209, 102, .22); border: 1px solid rgba(255,209,102,.6); color: var(--gold); }
+  .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 13px 16px; border-radius: 14px;
+    border: 2px solid rgba(255,255,255,.16);
+    background: rgba(0,0,0,.22); color: var(--text);
+    font-size: 17px; outline: none; font-family: inherit;
+    text-align: center; letter-spacing: 1px;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  input::placeholder { color: rgba(255,255,255,.35); letter-spacing: normal; }
+  select option { background: #241542; }
+  .field { margin: 12px 0; }
+  .field label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 14px; text-align: left; }
+  .err { color: var(--accent); font-size: 14px; margin-top: 10px; min-height: 18px; }
+
+  .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .check-row { display: flex; align-items: center; gap: 10px; margin-top: 6px; font-size: 15px; color: var(--muted); }
+  .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+
+  .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; gap: 10px; flex-wrap: wrap; }
+  .round-tag { font-weight: 800; letter-spacing: 1px; color: var(--gold); }
+  .progress { height: 8px; background: rgba(255,255,255,.12); border-radius: 999px; overflow: hidden; margin-bottom: 20px; }
+  .progress > i {
+    display: block; height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent), var(--gold));
+    transition: width .5s ease;
+  }
+
+  .room-code {
+    font-size: clamp(44px, 10vw, 76px);
+    font-weight: 900; letter-spacing: 10px; text-indent: 10px;
+    background: linear-gradient(92deg, var(--accent2), var(--gold));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    user-select: all;
+  }
+  .join-url {
+    display: block; margin-top: 12px; padding: 12px 14px;
+    background: rgba(0,0,0,.25); border: 1px dashed rgba(255,255,255,.25);
+    border-radius: 12px; color: var(--muted); font-size: 13px;
+    word-break: break-all; user-select: all; font-family: monospace;
+  }
+
+  .player-chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+  .pchip {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(255,255,255,.09); border: 1px solid var(--card-border);
+    border-radius: 999px; padding: 9px 16px; font-size: 15px; font-weight: 600;
+    animation: fadeUp .3s ease both;
+  }
+  .pchip .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--good); }
+  .pchip .dot.off { background: #7a7a8c; }
+  .pchip .score { color: var(--gold); font-size: 13px; }
+
+  .word-card { text-align: center; padding: 36px 20px; }
+  .word {
+    font-weight: 900;
+    background: linear-gradient(92deg, var(--accent2), var(--gold));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    line-height: 1.25;
+  }
+  .pinyin { color: var(--muted); font-size: 18px; letter-spacing: 3px; margin-top: 6px; }
+  .meaning {
+    margin: 20px auto 0; max-width: 520px;
+    background: rgba(255, 209, 102, .14); border: 1px solid rgba(255, 209, 102, .4);
+    border-radius: 16px; padding: 16px 18px; font-size: 18px; font-weight: 700; color: var(--gold);
+  }
+  .role-tag {
+    display: inline-block; margin-bottom: 12px;
+    padding: 7px 20px; border-radius: 999px; font-size: 14px; font-weight: 800; letter-spacing: 2px;
+  }
+  .role-tag.chief { background: rgba(139,124,255,.2); color: var(--chief); border: 1px solid rgba(139,124,255,.55); }
+  .role-tag.honest { background: rgba(255, 209, 102, .2); color: var(--gold); border: 1px solid rgba(255, 209, 102, .5); }
+  .role-tag.bluffer { background: rgba(255, 94, 122, .18); color: var(--accent); border: 1px solid rgba(255, 94, 122, .5); }
+  .secret-note {
+    margin: 18px auto 0; max-width: 520px;
+    background: rgba(255, 94, 122, .12); border: 1px dashed rgba(255, 94, 122, .45);
+    border-radius: 16px; padding: 14px 18px; color: var(--muted); font-size: 14px; line-height: 1.9;
+  }
+
+  .phase-title { font-size: clamp(22px, 5vw, 30px); font-weight: 900; margin-bottom: 6px; }
+  .phase-sub { color: var(--muted); font-size: 15px; margin-bottom: 18px; line-height: 1.7; }
+
+  .status-list { display: grid; gap: 10px; }
+  .status-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--card-border);
+    border-radius: 14px; padding: 12px 16px; font-size: 15px; font-weight: 600;
+  }
+  .status-row .ok { color: var(--good); font-weight: 800; white-space: nowrap; }
+  .status-row .wait { color: var(--muted); white-space: nowrap; }
+  .status-row.me { border-color: rgba(255, 161, 74, .55); background: rgba(255, 161, 74, .1); }
+
+  .mini-tag {
+    display: inline-block; padding: 3px 10px; border-radius: 999px;
+    font-size: 12px; font-weight: 800; letter-spacing: 1px; margin-left: 8px;
+  }
+  .mini-tag.chief { background: rgba(139,124,255,.22); color: var(--chief); }
+  .mini-tag.honest { background: rgba(255,209,102,.22); color: var(--gold); }
+  .mini-tag.bluffer { background: rgba(255,94,122,.2); color: var(--accent); }
+
+  .bluff-item {
+    position: relative; width: 100%; text-align: left;
+    background: rgba(255,255,255,.08); color: var(--text);
+    border: 2px solid rgba(255,255,255,.14); border-radius: 18px;
+    padding: 16px 18px; font-family: inherit;
+    transition: all .16s ease;
+  }
+  .bluff-item.clickable { cursor: pointer; }
+  .bluff-item.clickable:hover { transform: translateY(-3px); border-color: var(--accent); background: rgba(255,94,122,.16); }
+  .bluff-item .w { font-size: 20px; font-weight: 900; letter-spacing: 3px; color: var(--gold); }
+  .bluff-item .who { font-size: 13px; color: var(--muted); margin-left: 10px; letter-spacing: 0; }
+  .bluff-item .say { font-size: 15px; margin-top: 8px; line-height: 1.7; }
+  .bluff-item .meta { display: block; margin-top: 8px; font-size: 13px; color: var(--muted); }
+  .bluff-item.picked { border-color: var(--accent2); background: rgba(255, 161, 74, .16); }
+  .bluff-item.is-honest { border-color: rgba(255, 209, 102, .6); background: rgba(255, 209, 102, .1); }
+  .badge {
+    position: absolute; top: -11px; right: 14px;
+    font-size: 12px; font-weight: 800; padding: 4px 11px; border-radius: 999px; letter-spacing: 1px;
+  }
+  .badge.chief { background: var(--chief); color: #fff; }
+  .badge.honest { background: var(--gold); color: #4a3200; }
+  .badge.bluffer { background: var(--accent); color: #fff; }
+  .badge.accused { background: #ff3b5c; color: #fff; }
+  .badge.warned { background: #ff8c42; color: #3a1500; }
+  .item-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .item-actions .btn { padding: 9px 20px; font-size: 14px; }
+
+  .delta-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 11px 4px; border-bottom: 1px dashed rgba(255,255,255,.12);
+    font-size: 16px; gap: 10px;
+  }
+  .delta-row:last-child { border-bottom: none; }
+  .plus { color: var(--good); font-weight: 800; white-space: nowrap; }
+  .minus { color: var(--accent); font-weight: 800; white-space: nowrap; }
+  .zero { color: var(--muted); white-space: nowrap; }
+
+  .rank-row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 15px 18px; border-radius: 16px; margin-bottom: 10px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--card-border);
+  }
+  .rank-row.first {
+    background: linear-gradient(120deg, rgba(255, 209, 102, .25), rgba(255, 94, 122, .18));
+    border-color: rgba(255, 209, 102, .55);
+  }
+  .medal { font-size: 24px; width: 38px; text-align: center; }
+  .rank-name { font-size: 17px; font-weight: 700; flex: 1; }
+  .rank-score { font-size: 21px; font-weight: 900; color: var(--gold); }
+
+  .rules { margin-top: 22px; color: var(--muted); font-size: 13px; line-height: 2.1; text-align: center; }
+  .crown { font-size: 60px; }
+  .waiting-anim { font-size: 44px; animation: bob 1.4s ease-in-out infinite; display: inline-block; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+  .pill {
+    display: inline-block; padding: 6px 14px; border-radius: 999px;
+    background: rgba(255,255,255,.1); font-size: 13px; color: var(--muted); margin-left: 8px;
+  }
+  .result-banner {
+    text-align: center; border-radius: 18px; padding: 18px; margin-bottom: 16px;
+    font-size: clamp(18px, 4vw, 24px); font-weight: 900; letter-spacing: 1px;
+  }
+  .result-banner.right { background: rgba(61,220,151,.16); border: 1px solid rgba(61,220,151,.5); color: var(--good); }
+  .result-banner.wrong { background: rgba(255,94,122,.16); border: 1px solid rgba(255,94,122,.5); color: var(--accent); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+"use strict";
+
+const app = document.getElementById("app");
+let session = null;
+let state = null;
+let draft = "";
+let lastJSON = "";
+let busy = false;
+let pollTimer = null;
+
+try { session = JSON.parse(localStorage.getItem("xbw_session") || "null"); } catch { session = null; }
+
+function saveSession() {
+  if (session) localStorage.setItem("xbw_session", JSON.stringify(session));
+  else localStorage.removeItem("xbw_session");
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function wordFont(len) {
+  const scale = len >= 4 ? 0.6 : len === 3 ? 0.76 : 1;
+  const min = Math.round(56 * scale), vw = Math.round(14 * scale), max = Math.round(96 * scale);
+  const ls = len >= 4 ? 6 : len === 3 ? 10 : 14;
+  return `font-size:clamp(${min}px,${vw}vw,${max}px);letter-spacing:${ls}px;text-indent:${ls}px`;
+}
+
+const ROLE_NAME = { chief: "大聪明", honest: "老实人", bluffer: "瞎掰人" };
+const ROLE_TAG = {
+  chief: '<span class="mini-tag chief">🧠 大聪明</span>',
+  honest: '<span class="mini-tag honest">🔑 老实人</span>',
+  bluffer: '<span class="mini-tag bluffer">🎲 瞎掰人</span>',
+};
+
+function meEntry() {
+  return state ? state.players.find((p) => p.isMe) : null;
+}
+
+function shuffled(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  } : undefined);
+  let data;
+  try { data = await res.json(); } catch { data = { ok: false, error: "网络错误" }; }
+  return data;
+}
+
+async function poll() {
+  if (!session) return;
+  const data = await api(`/api/state?room=${encodeURIComponent(session.roomCode)}&token=${encodeURIComponent(session.token)}`);
+  if (!data.ok) {
+    session = null;
+    saveSession();
+    state = null;
+    render(data.error || "房间已结束");
+    stopPoll();
+    return;
+  }
+  applyState(data.state);
+}
+
+function applyState(s) {
+  const json = JSON.stringify(s);
+  if (json === lastJSON) return;
+  lastJSON = json;
+  state = s;
+  render();
+}
+
+function startPoll() {
+  if (pollTimer) return;
+  poll();
+  pollTimer = setInterval(poll, 1200);
+}
+
+function stopPoll() {
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = null;
+}
+
+async function act(type, data) {
+  if (busy || !session) return;
+  busy = true;
+  try {
+    const res = await api("/api/action", { roomCode: session.roomCode, token: session.token, type, data });
+    if (res.left || res.closed) {
+      session = null;
+      saveSession();
+      state = null;
+      lastJSON = "";
+      stopPoll();
+      render(res.closed ? "房间已关闭" : "");
+      return;
+    }
+    if (!res.ok) {
+      render(res.error);
+      return;
+    }
+    if (res.state) applyState(res.state);
+    else poll();
+  } finally {
+    busy = false;
+  }
+}
+
+/* ---------------- 通用片段 ---------------- */
+
+function progressHTML() {
+  const pct = state ? ((state.roundIdx + (["reveal", "final"].includes(state.phase) ? 1 : 0)) / state.totalRounds) * 100 : 0;
+  return `
+    <div class="topbar">
+      <div class="round-tag">第 ${Math.min(state.roundIdx + 1, state.totalRounds)} / ${state.totalRounds} 轮</div>
+      <div class="muted small">房间 ${esc(state.roomCode)} · ${state.players.map((p) => `${esc(p.name)} ${p.score}分`).join(" · ")}</div>
+    </div>
+    <div class="progress"><i style="width:${pct}%"></i></div>`;
+}
+
+function playerChipsHTML(showScore) {
+  return `<div class="player-chips">${state.players.map((p) => `
+    <div class="pchip">
+      <span class="dot ${p.online ? "" : "off"}"></span>
+      ${esc(p.name)}
+      ${p.role ? ROLE_TAG[p.role] : ""}
+      ${showScore ? `<span class="score">${p.score}分</span>` : ""}
+      ${p.isMe ? `<span class="score">（我）</span>` : ""}
+    </div>`).join("")}</div>`;
+}
+
+function statusListHTML(flag) {
+  const labels = { ready: ["✓ 看好了", "…等待"], explained: ["✓ 已掰完", "…待掰"] }[flag];
+  return `<div class="status-list">${state.players.map((p) => {
+    const done = flag === "ready" ? p.ready : p.explained;
+    const isChief = state.chiefId != null && p.id === state.chiefId;
+    const skip = flag === "explained" && isChief;
+    const tag = p.role ? ROLE_TAG[p.role] : (isChief ? ROLE_TAG.chief : "");
+    return `
+      <div class="status-row ${p.isMe ? "me" : ""}">
+        <span>${esc(p.name)}${tag}${p.online ? "" : " <span class='small muted'>（离线）</span>"}</span>
+        <span class="${skip ? "wait" : done ? "ok" : "wait"}">${skip ? "— 负责指认" : done ? labels[0] : labels[1]}</span>
+      </div>`;
+  }).join("")}</div>`;
+}
+
+function wordCardHTML(opts) {
+  const opts2 = opts || {};
+  const me = state.me;
+  const roleTag = me.role === "chief"
+    ? '<div class="role-tag chief">🧠 你是大聪明</div>'
+    : me.role === "honest"
+      ? '<div class="role-tag honest">🔑 你是老实人</div>'
+      : '<div class="role-tag bluffer">🎲 你是瞎掰人</div>';
+  let note;
+  if (me.role === "chief") {
+    note = `<div class="secret-note">你的任务：听完所有人的解释，<b>指认出老实人</b>；也可以对觉得最离谱的人出一张<b>黄牌「净他喵扯淡」</b>（每轮 1 次）。</div>`;
+  } else if (me.role === "honest") {
+    note = `<div class="meaning">词义：${esc(me.meaning || "")}</div>
+            <div class="secret-note">全场只有你知道真实词义。<b>照实解释</b>，但别太明显被瞎掰人学去——也要小心大聪明的黄牌。</div>`;
+  } else {
+    note = `<div class="secret-note">词义保密，连你也不知道它是什么意思。<br>等下轮到你时<b>现场编一个解释</b>，装得越像真的越好！</div>`;
+  }
+  return `
+    <div class="card word-card fade">
+      ${roleTag}
+      <div class="word" style="${wordFont((state.word || { w: "" }).w.length)}">${esc(state.word ? state.word.w : "")}</div>
+      <div class="pinyin">${state.word && state.word.p ? "【" + esc(state.word.p) + "】" : ""}</div>
+      ${note}
+      ${opts2.extra || ""}
+    </div>`;
+}
+
+let entryKey = "";
+let entryOrder = [];
+
+function entriesHTML(interactive) {
+  const list = state.entries || [];
+  // 同一轮内保持顺序稳定，避免每次轮询都打乱
+  const key = state.phase + ":" + state.roundIdx;
+  if (key !== entryKey) {
+    entryKey = key;
+    entryOrder = shuffled(list.map((e) => e.id));
+  }
+  const items = list.slice().sort((a, b) => {
+    const ia = entryOrder.indexOf(a.id), ib = entryOrder.indexOf(b.id);
+    return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+  });
+  return `<div class="options" style="display:grid;gap:14px">${items.map((e) => {
+    const isChief = state.chiefId != null && e.id === state.chiefId;
+    return `
+    <div class="bluff-item ${interactive && !isChief ? "clickable" : ""}">
+      <span class="w">${esc(state.word ? state.word.w : "")}</span><span class="who">${esc(e.name)}${e.isMe ? "（你）" : ""}</span>
+      <div class="say">「${esc(e.explanation)}」</div>
+      ${interactive && !isChief ? `
+        <div class="item-actions">
+          <button class="btn btn-primary" data-accuse="${e.id}">指认 TA 是老实人 🎯</button>
+          ${state.canWarn ? `<button class="btn warn" data-warn="${e.id}">🟨 净他喵扯淡</button>` : ""}
+        </div>` : `<span class="meta">${isChief ? "大聪明（不解释）" : ""}</span>`}
+    </div>`;
+  }).join("")}</div>`;
+}
+
+function revealHTML() {
+  const r = state.reveal;
+  const items = shuffled(r.entries);
+  const honestName = (r.entries.find((e) => e.role === "honest") || {}).name || "";
+  const accusedName = (r.entries.find((e) => e.id === r.accusedId) || {}).name || "";
+  const banner = r.result === "right"
+    ? `<div class="result-banner right">🎉 大聪明指认正确！老实人就是 ${esc(honestName)}</div>`
+    : `<div class="result-banner wrong">💥 大聪明指认错误！被指认的 ${esc(accusedName)} 是瞎掰人</div>`;
+  const warnLine = r.warnUsed && r.warnTargetId != null
+    ? `<div class="muted small center" style="margin-bottom:14px">🟨 本出黄牌：目标是 ${esc((r.entries.find((e) => e.id === r.warnTargetId) || {}).name || "")}${
+        (r.entries.find((e) => e.id === r.warnTargetId) || {}).role === "honest" ? "（老实人！大聪明 -3）" : "（瞎掰人 -1，大聪明 +1）"}</div>`
+    : "";
+  return `
+    ${banner}
+    ${warnLine}
+    <div class="options" style="display:grid;gap:14px">
+      ${items.map((e) => `
+        <div class="bluff-item ${e.role === "honest" ? "is-honest" : ""}" style="cursor:default">
+          ${e.id === state.chiefId ? '<span class="badge chief">🧠 大聪明</span>' : e.role === "honest" ? '<span class="badge honest">🔑 老实人</span>' : '<span class="badge bluffer">🎲 瞎掰人</span>'}
+          ${e.accused ? '<span class="badge accused">被指认</span>' : ""}
+          ${e.warned ? '<span class="badge warned">🟨 吃牌</span>' : ""}
+          <span class="w">${esc(r.word.w)}</span><span class="who">${esc(e.name)}</span>
+          <div class="say">「${esc(e.explanation)}」</div>
+          <span class="meta">真实词义：${esc(r.word.m)}</span>
+          <span class="meta">${e.delta > 0 ? `<b class="plus">本轮 +${e.delta} 分</b>` : e.delta < 0 ? `<b class="minus">本轮 ${e.delta} 分</b>` : "本轮没得分 😅"} · 总分 ${e.score}</span>
+        </div>`).join("")}
+    </div>`;
+}
+
+function deltasHTML() {
+  return state.reveal.entries.map((e) => `
+    <div class="delta-row">
+      <span>${esc(e.name)}${e.id === state.chiefId ? "（大聪明）" : ""}${e.role === "honest" ? "（老实人）" : ""}</span>
+      <span class="${e.delta > 0 ? "plus" : e.delta < 0 ? "minus" : "zero"}">${e.delta > 0 ? `+${e.delta} 分` : e.delta < 0 ? `${e.delta} 分` : "颗粒无收 😅"}</span>
+    </div>`).join("");
+}
+
+function leaderboardHTML() {
+  const medals = ["🥇", "🥈", "🥉", "🏅", "🏅", "🏅"];
+  return state.leaderboard.map((p, i) => `
+    <div class="rank-row ${i === 0 ? "first" : ""}">
+      <div class="medal">${medals[i] || "🏅"}</div>
+      <div class="rank-name">${esc(p.name)}</div>
+      <div class="rank-score">${p.score} 分</div>
+    </div>`).join("");
+}
+
+/* 主设备在解释 / 指认阶段看到的词条条（含真实词义） */
+function hostWordStrip() {
+  const s = state;
+  if (!s.word) return "";
+  return `<div class="card word-card" style="padding:18px 16px;margin-bottom:14px">
+    <span class="word" style="font-size:clamp(26px,6vw,42px);letter-spacing:6px">${esc(s.word.w)}</span>
+    ${s.word.p ? `<span class="pinyin" style="margin-left:10px">【${esc(s.word.p)}】</span>` : ""}
+    ${s.word.m ? `<div class="meaning" style="font-size:15px;margin-top:10px;padding:10px 14px">真实词义：${esc(s.word.m)}</div>` : ""}
+  </div>`;
+}
+
+function waitingHTML(text) {
+  return `
+    <div class="card center fade" style="padding:44px 20px">
+      <div class="waiting-anim">⏳</div>
+      <div class="phase-title" style="margin-top:10px">${text}</div>
+      <div class="muted small" style="margin-top:8px">下一步由主设备 / 大聪明推进</div>
+    </div>`;
+}
+
+function errHTML(msg) {
+  return `<div class="card center" style="border-color:rgba(255,94,122,.5);padding:14px">
+    <span style="color:var(--accent);font-weight:700">${esc(msg)}</span>
+  </div>`;
+}
+
+function topBarHTML() {
+  if (!state) return "";
+  return `<div class="hero" style="margin-bottom:14px">
+    <div class="logo" style="font-size:clamp(28px,6vw,44px)">瞎掰王</div>
+  </div>`;
+}
+
+/* ---------------- 玩家视图 ---------------- */
+
+function playerView(err) {
+  const s = state;
+  const me = s.me;
+  let body = "";
+
+  if (s.phase === "lobby") {
+    body = `
+      <div class="card center fade" style="padding:36px 20px">
+        <div class="phase-title">已加入房间 ${esc(s.roomCode)}</div>
+        <div class="phase-sub">等待主设备开始游戏…</div>
+        ${playerChipsHTML(false)}
+        <div class="btn-row"><button class="btn ghost" id="leaveBtn">退出房间</button></div>
+      </div>`;
+  } else if (s.phase === "read") {
+    const myReady = (meEntry() || {}).ready;
+    body = myReady
+      ? `${wordCardHTML({})}
+         <div class="card center fade">
+           <div class="phase-title">词已看牢 ✅</div>
+           <div class="phase-sub">等待其他人看完…</div>
+           ${statusListHTML("ready")}
+         </div>`
+      : `${wordCardHTML({
+          extra: `<div class="btn-row"><button class="btn btn-primary big" id="readyBtn">看好了，进入下一步 👉</button></div>`,
+        })}
+         <div class="card center fade"><div class="phase-sub" style="margin:0">记住你的身份和词，别让别人偷看屏幕。${statusListHTML("ready")}</div></div>`;
+  } else if (s.phase === "explain") {
+    if (me.role === "chief") {
+      body = `
+        <div class="card fade">
+          <div class="phase-title">🧠 听解释阶段</div>
+          <div class="phase-sub">你这一轮不用解释，坐等其他人挨个掰完，然后指认老实人。</div>
+          ${statusListHTML("explained")}
+          ${s.entries && s.entries.length ? `
+            <div class="phase-sub" style="margin-top:16px">已收到的解释：</div>
+            <div class="options" style="display:grid;gap:12px">
+              ${shuffled(s.entries).map((e) => `
+                <div class="bluff-item" style="cursor:default">
+                  <span class="who" style="margin-left:0">${esc(e.name)}</span>
+                  <div class="say">「${esc(e.explanation)}」</div>
+                </div>`).join("")}
+            </div>` : `<div class="muted small" style="margin-top:12px">还没有人交卷…</div>`}
+        </div>`;
+    } else if (me.explained) {
+      body = `
+        ${wordCardHTML({})}
+        <div class="card center fade">
+          <div class="phase-title">已掰完 ✍️</div>
+          <div class="phase-sub">你的解释：「${esc(me.explanation)}」</div>
+          ${statusListHTML("explained")}
+        </div>`;
+    } else {
+      body = `
+        ${wordCardHTML({})}
+        <div class="card fade">
+          <div class="phase-title">一句话解释它的意思</div>
+          <div class="phase-sub">${me.role === "honest" ? "照着真实词义如实说" : "现场瞎掰，装得越像真的越好"}</div>
+          <input type="text" id="explainInput" maxlength="40" placeholder="例如：形容一个人走路一瘸一拐的样子…" value="${esc(draft)}" autocomplete="off">
+          <div class="err" id="explainErr"></div>
+          <div class="btn-row"><button class="btn btn-primary big" id="explainBtn">掰好了</button></div>
+        </div>`;
+    }
+  } else if (s.phase === "accuse") {
+    const iAmChief = me.role === "chief";
+    body = `
+      <div class="card fade">
+        <div class="phase-title">${iAmChief ? "🧠 指认阶段" : "👂 听解释 · 等待指认"}</div>
+        <div class="phase-sub">${iAmChief
+          ? "听完所有解释后，指认谁是老实人；也可以先对最离谱的人出黄牌（每轮 1 次）。"
+          : "大聪明正在判断，所有人可以看大家的解释（顺序已打乱）。"}</div>
+        ${entriesHTML(iAmChief)}
+        ${iAmChief && !s.canWarn && s.warnEnabled ? `<div class="muted small" style="margin-top:10px">🟨 黄牌已用过</div>` : ""}
+        ${iAmChief ? `<div class="muted small" style="margin-top:10px">⚠️ 指认后本轮立即结算，黄牌要在指认前出。</div>` : ""}
+      </div>
+      ${!iAmChief ? waitingHTML("等待大聪明指认…") : ""}`;
+  } else if (s.phase === "reveal") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">揭晓答案 🔍</div>
+        ${revealHTML()}
+      </div>
+      <div class="card fade">
+        <h3>本轮得分</h3>
+        ${deltasHTML()}
+      </div>
+      ${waitingHTML("等待主设备进入下一轮…")}`;
+  } else if (s.phase === "final") {
+    body = `
+      <div class="hero">
+        <div class="crown">🏆</div>
+        <div class="logo" style="font-size:clamp(30px,7vw,50px)">游戏结束</div>
+        <div class="tagline">本局瞎掰王：${(state.winners || []).map(esc).join("、")}！</div>
+      </div>
+      <div class="card fade">
+        <h3>最终战绩</h3>
+        ${leaderboardHTML()}
+      </div>
+      ${waitingHTML("等待主设备决定再来一局…")}`;
+  }
+
+  return `<div class="wrap fade">${topBarHTML()}${err ? errHTML(err) : ""}${body}</div>`;
+}
+
+/* ---------------- 主设备（平板游戏桌）视图 ---------------- */
+
+function hostView(err) {
+  const s = state;
+  let body = "";
+
+  if (s.phase === "lobby") {
+    const st = s.settings;
+    body = `
+      <div class="card center fade">
+        <div class="muted">房间号（其他设备输入这个加入）</div>
+        <div class="room-code">${esc(s.roomCode)}</div>
+        <span class="join-url">${esc(location.origin)}/?room=${esc(s.roomCode)}</span>
+        <div class="muted small" style="margin-top:14px">已加入 ${s.players.length} / ${s.maxPlayers} 人（至少 ${s.minPlayers} 人开始）</div>
+        ${playerChipsHTML(false)}
+      </div>
+      <div class="card fade">
+        <h3>⚙️ 自定义方案（开局前可改）</h3>
+        <div class="settings-grid">
+          <div class="field"><label>总轮数</label><input type="number" id="setRounds" min="1" max="10" value="${st.totalRounds}"></div>
+          <div class="field"><label>指认正确得分</label><input type="number" id="setRight" min="0" max="20" value="${st.scoreRight}"></div>
+          <div class="field"><label>指认错误得分</label><input type="number" id="setWrong" min="0" max="20" value="${st.scoreWrong}"></div>
+          <div class="field"><label>大聪明产生方式</label>
+            <select id="setMode">
+              <option value="random" ${st.chiefMode === "random" ? "selected" : ""}>每轮随机指定</option>
+              <option value="rotate" ${st.chiefMode === "rotate" ? "selected" : ""}>按加入顺序轮换</option>
+            </select>
+          </div>
+        </div>
+        <div class="check-row">
+          <input type="checkbox" id="setWarn" ${st.warnEnabled ? "checked" : ""}>
+          <label for="setWarn">启用黄牌「净他喵扯淡」（打中瞎掰人 -1/+1，冤枉老实人 大聪明 -3）</label>
+        </div>
+        <div class="btn-row"><button class="btn ghost" id="saveSetBtn">保存设置</button></div>
+      </div>
+      <div class="card center fade">
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn btn-primary big" id="startBtn" ${s.players.length < s.minPlayers ? "disabled" : ""}>开始游戏 🚀</button>
+          <button class="btn danger" id="closeBtn">关闭房间</button>
+        </div>
+        ${s.players.length < s.minPlayers ? `<div class="muted small">还差 ${s.minPlayers - s.players.length} 人</div>` : ""}
+      </div>`;
+  } else if (s.phase === "read") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">📇 发牌看词阶段</div>
+        <div class="phase-sub">全场同一个词，每人只看到自己的身份：<b>大聪明</b>（公开）、<b>老实人</b>（额外看词义）、<b>瞎掰人</b>（现场编）。看完点「看好了」。</div>
+        <div class="card word-card" style="margin-bottom:16px">
+          <div class="word" style="${wordFont((s.word || { w: "" }).w.length)}">${esc(s.word ? s.word.w : "")}</div>
+          <div class="pinyin">${s.word && s.word.p ? "【" + esc(s.word.p) + "】" : ""}</div>
+          ${s.word && s.word.m ? `<div class="meaning">真实词义：${esc(s.word.m)}</div>` : ""}
+        </div>
+        ${statusListHTML("ready")}
+        <div class="btn-row">
+          <button class="btn ghost" id="rerollBtn">🔄 换一题并重抽身份</button>
+          ${s.pending ? `<button class="btn ghost" id="forceBtn">跳过等待（${s.pending} 人未完成）</button>` : ""}
+        </div>
+      </div>`;
+  } else if (s.phase === "explain") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">✍️ 写解释阶段</div>
+        <div class="phase-sub">老实人照词义如实说，瞎掰人现场编。你（裁判）能实时看到每条解释，其他人看不到彼此的。</div>
+        ${hostWordStrip()}
+        ${statusListHTML("explained")}
+        ${s.entries && s.entries.length ? `
+          <div class="phase-sub" style="margin-top:16px">已收到的解释：</div>
+          <div class="options" style="display:grid;gap:12px">
+            ${shuffled(s.entries).map((e) => `
+              <div class="bluff-item" style="cursor:default">
+                <span class="who" style="margin-left:0">${esc(e.name)}</span>
+                <div class="say">「${esc(e.explanation)}」</div>
+              </div>`).join("")}
+          </div>` : ""}
+        ${s.pending ? `<div class="btn-row"><button class="btn ghost" id="forceBtn">跳过等待（${s.pending} 人未完成）</button></div>` : ""}
+      </div>`;
+  } else if (s.phase === "accuse") {
+    const chief = s.players.find((p) => p.id === s.chiefId);
+    body = `
+      <div class="card fade">
+        <div class="phase-title">🎯 指认阶段</div>
+        <div class="phase-sub">大聪明 <b>${esc(chief ? chief.name : "?")}</b> 正在判断：可以出一次黄牌，然后指认老实人。所有人都能看到解释（顺序已打乱）。</div>
+        ${hostWordStrip()}
+        ${entriesHTML(false)}
+        <div class="muted small" style="margin-top:10px">🟨 黄牌：${s.warnUsed ? "已使用" : s.warnEnabled ? "可用（1 次）" : "本局关闭"}</div>
+      </div>
+      ${waitingHTML("等待大聪明指认…")}`;
+  } else if (s.phase === "reveal") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">揭晓答案 🔍</div>
+        ${revealHTML()}
+      </div>
+      <div class="card fade">
+        <h3>本轮得分</h3>
+        ${deltasHTML()}
+        <div class="btn-row">
+          <button class="btn btn-primary big" id="nextBtn">
+            ${s.roundIdx + 1 >= s.totalRounds ? "查看最终结果 🏆" : "下一轮 👉"}
+          </button>
+        </div>
+      </div>`;
+  } else if (s.phase === "final") {
+    body = `
+      <div class="hero">
+        <div class="crown">🏆</div>
+        <div class="logo" style="font-size:clamp(30px,7vw,50px)">游戏结束</div>
+        <div class="tagline">本局瞎掰王：${(state.winners || []).map(esc).join("、")}！</div>
+      </div>
+      <div class="card fade">
+        <h3>最终战绩</h3>
+        ${leaderboardHTML()}
+        <div class="btn-row">
+          <button class="btn btn-primary big" id="restartBtn">再来一局 🔄</button>
+          <button class="btn danger" id="closeBtn">关闭房间</button>
+        </div>
+      </div>`;
+  }
+
+  return `<div class="wrap wide fade">${topBarHTML()}${err ? errHTML(err) : ""}${body}</div>`;
+}
+
+/* ---------------- 首页（创建 / 加入） ---------------- */
+
+function landingView(err) {
+  const params = new URLSearchParams(location.search);
+  const prefill = (params.get("room") || "").toUpperCase();
+  return `
+    <div class="wrap fade">
+      <div class="hero">
+        <div class="logo">瞎掰王</div>
+        <div class="tagline">平板当主游戏桌 · 其余设备凭房间号加入</div>
+      </div>
+      <div class="card">
+        <h3>🎉 创建游戏桌（平板 / 主设备）</h3>
+        <div class="muted small" style="margin-bottom:14px">主设备能看到每个人的身份与词语、负责记分、每轮随机指定大聪明。</div>
+        <div class="btn-row" style="margin-top:0"><button class="btn btn-primary big" id="createBtn">创建房间</button></div>
+      </div>
+      <div class="card">
+        <h3>📱 加入游戏（手机 / 其它设备）</h3>
+        <div class="field">
+          <label>房间号</label>
+          <input type="text" id="codeInput" maxlength="6" placeholder="6 位房间号" value="${esc(prefill)}" autocapitalize="characters">
+        </div>
+        <div class="field">
+          <label>你的昵称</label>
+          <input type="text" id="nameInput" maxlength="10" placeholder="例如：掰王本王">
+        </div>
+        <div class="err" id="joinErr">${err ? esc(err) : ""}</div>
+        <div class="btn-row" style="margin-top:6px"><button class="btn btn-primary big" id="joinBtn">加入房间</button></div>
+      </div>
+      <div class="rules">
+        每轮全场看<b>同一个冷僻词</b>：🧠 <b>大聪明</b>（公开身份）负责听解释并指认老实人；🔑 <b>老实人</b>看得到真实词义；🎲 其余人都是 <b>瞎掰人</b>，现场编。<br>
+        指认对 → 大聪明 +老实人得分；指认错 → 只有被指认的瞎掰人得分；🟨 黄牌打中瞎掰人 -1、冤枉老实人 -3。<br>
+        <a href="/rules.html" style="color:var(--gold);font-weight:700">📖 查看完整游戏规则 →</a>
+      </div>
+    </div>`;
+}
+
+function render(err) {
+  let html;
+  if (!session) {
+    html = landingView(err);
+  } else if (!state) {
+    html = `<div class="wrap center fade" style="padding-top:80px"><div class="waiting-anim">⏳</div><div class="muted" style="margin-top:12px">连接中…</div></div>`;
+  } else if (session.role === "host") {
+    html = hostView(err);
+  } else {
+    html = playerView(err);
+  }
+  app.innerHTML = html;
+  bind(err);
+}
+
+function bind(err) {
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  };
+
+  on("createBtn", async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const res = await api("/api/create", {});
+      if (!res.ok) { render(res.error); return; }
+      session = { roomCode: res.roomCode, token: res.hostToken, role: "host" };
+      saveSession();
+      state = null;
+      lastJSON = "";
+      render();
+      startPoll();
+    } finally { busy = false; }
+  });
+
+  on("joinBtn", async () => {
+    if (busy) return;
+    const code = document.getElementById("codeInput").value.trim().toUpperCase();
+    const name = document.getElementById("nameInput").value.trim();
+    if (!/^[A-Z0-9]{6}$/.test(code)) {
+      document.getElementById("joinErr").textContent = "房间号是 6 位字母数字";
+      return;
+    }
+    if (!name) {
+      document.getElementById("joinErr").textContent = "请输入昵称";
+      return;
+    }
+    busy = true;
+    try {
+      const res = await api("/api/join", { roomCode: code, name });
+      if (!res.ok) { document.getElementById("joinErr").textContent = res.error || "加入失败"; return; }
+      session = { roomCode: res.roomCode, token: res.token, role: "player", name: res.name };
+      saveSession();
+      state = null;
+      lastJSON = "";
+      render();
+      startPoll();
+    } finally { busy = false; }
+  });
+
+  on("readyBtn", () => act("ready"));
+  on("leaveBtn", () => act("leave"));
+  on("startBtn", () => act("start"));
+  on("nextBtn", () => act("next"));
+  on("forceBtn", () => act("force"));
+  on("rerollBtn", () => {
+    if (confirm("换一题并重抽身份？所有人会看到新词和新身份。")) act("reroll");
+  });
+  on("restartBtn", () => act("restart"));
+  on("closeBtn", () => {
+    if (confirm("确定关闭房间？所有人将返回首页。")) act("close");
+  });
+
+  on("saveSetBtn", () => {
+    act("settings", {
+      totalRounds: Number(document.getElementById("setRounds").value) || 5,
+      scoreRight: Number(document.getElementById("setRight").value) || 0,
+      scoreWrong: Number(document.getElementById("setWrong").value) || 0,
+      chiefMode: document.getElementById("setMode").value,
+      warnEnabled: document.getElementById("setWarn").checked,
+    });
+  });
+
+  on("explainBtn", () => {
+    const input = document.getElementById("explainInput");
+    const text = (input.value || "").trim();
+    if (!text) {
+      document.getElementById("explainErr").textContent = "不能交白卷，随便掰一个！";
+      return;
+    }
+    draft = "";
+    act("explain", { text });
+  });
+
+  const explainInput = document.getElementById("explainInput");
+  if (explainInput) {
+    explainInput.addEventListener("input", () => { draft = explainInput.value; });
+    if (!err) explainInput.focus();
+  }
+
+  document.querySelectorAll("[data-accuse]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.accuse);
+      const target = (state.entries || []).find((e) => e.id === id);
+      if (confirm(`指认「${target ? target.name : "?"}」是老实人？指认后本轮立即结算。`)) {
+        act("accuse", { targetId: id });
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-warn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.warn);
+      const target = (state.entries || []).find((e) => e.id === id);
+      if (confirm(`对「${target ? target.name : "?"}」出黄牌「净他喵扯淡」？（打中瞎掰人 -1、大聪明 +1；打中老实人 大聪明 -3）`)) {
+        act("warn", { targetId: id });
+      }
+    });
+  });
+}
+
+/* ---- 启动 ---- */
+
+(async function boot() {
+  if (session) {
+    render();
+    startPoll();
+  } else {
+    render();
+  }
+})();
+</script>
+</body>
+</html>

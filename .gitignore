@@ -1,0 +1,20 @@
+# Java 构建产物
+server/out/
+*.class
+javac.err.txt
+
+# C++ 构建产物
+tools/wordpack/build/
+tools/wordpack/wordpack.exe
+cmake-build-*/
+
+# 本地配置 / 编辑器
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Node（半成品遗留，如复制回来使用）
+node_modules/
+npm-debug.log*

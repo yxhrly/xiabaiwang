@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>瞎掰王 · 联机配置台</title>
+<style>
+  :root {
+    --bg1: #1a1033; --bg2: #2d1b4e; --bg3: #4a1e6b;
+    --card: rgba(255,255,255,.08); --border: rgba(255,255,255,.14);
+    --text: #f4f0ff; --muted: #b9aede;
+    --accent: #ff5e7a; --accent2: #ffa14a; --gold: #ffd166; --good: #3ddc97;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    background: radial-gradient(1200px 600px at 10% -10%, var(--bg3), transparent 60%),
+                radial-gradient(1000px 700px at 110% 20%, #6b21a8, transparent 55%),
+                linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed; color: var(--text); min-height: 100vh;
+  }
+  .wrap { max-width: 780px; margin: 0 auto; padding: 36px 20px 70px; }
+  .hero { text-align: center; margin-bottom: 26px; }
+  .logo {
+    font-size: clamp(46px, 11vw, 80px); font-weight: 900; letter-spacing: 6px;
+    background: linear-gradient(92deg, var(--accent), var(--accent2), var(--gold));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 10px 30px rgba(255,94,122,.35));
+  }
+  .tagline { color: var(--muted); font-size: 15px; margin-top: 6px; letter-spacing: 1px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+    padding: 24px; margin-bottom: 18px; backdrop-filter: blur(14px);
+  }
+  .card h3 { font-size: 17px; margin-bottom: 14px; letter-spacing: 1px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  label { display: block; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+  input[type="text"] {
+    width: 100%; padding: 14px 16px; border-radius: 14px;
+    border: 2px solid rgba(255,255,255,.16); background: rgba(0,0,0,.25);
+    color: var(--text); font-size: 16px; outline: none; font-family: inherit;
+  }
+  input:focus { border-color: var(--accent); }
+  .btn {
+    display: inline-block; border: none; cursor: pointer; border-radius: 999px;
+    padding: 13px 28px; font-size: 16px; font-weight: 700; letter-spacing: 1px;
+    color: #fff; background: rgba(255,255,255,.12); font-family: inherit;
+    transition: transform .15s ease, background .15s ease;
+  }
+  .btn:hover { transform: translateY(-2px); background: rgba(255,255,255,.2); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .btn-primary { background: linear-gradient(92deg, var(--accent), var(--accent2)); }
+  .btn.big { font-size: 18px; padding: 16px 36px; }
+  .btn-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  .status { margin-top: 12px; font-size: 14px; min-height: 20px; }
+  .status.ok { color: var(--good); font-weight: 700; }
+  .status.bad { color: var(--accent); font-weight: 700; }
+  ol, ul { padding-left: 22px; }
+  li, p { font-size: 14.5px; line-height: 2; }
+  code {
+    background: rgba(0,0,0,.3); padding: 2px 8px; border-radius: 6px;
+    font-family: Consolas, monospace; font-size: 13px; color: var(--gold);
+  }
+  a { color: var(--gold); font-weight: 700; text-decoration: none; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="logo">瞎掰王</div>
+    <div class="tagline">GitHub 配置台 · 连接你的游戏服务器（Java）+ 内网穿透</div>
+  </div>
+
+  <div class="card">
+    <h3>🔌 1. 连接游戏服务器</h3>
+    <p class="muted small" style="margin-bottom:12px">
+      游戏服务器跑在你的电脑上（Java），通过内网穿透获得一个公网地址。把地址填到这里（也可以是局域网 <code>http://192.168.x.x:8080</code>）。
+    </p>
+    <label>服务器地址</label>
+    <input type="text" id="serverInput" placeholder="https://xxxx-xxxx-xxxx.trycloudflare.com" autocomplete="off">
+    <div class="btn-row">
+      <button class="btn" id="pingBtn">测试连接</button>
+      <button class="btn btn-primary big" id="openBtn">进入游戏 →</button>
+    </div>
+    <div class="status" id="pingStatus"></div>
+  </div>
+
+  <div class="card">
+    <h3>🎮 2. 进入游戏</h3>
+    <div class="grid">
+      <div>
+        <label>房间号（选填，玩家加入时填）</label>
+        <input type="text" id="roomInput" maxlength="6" placeholder="6 位房间号" autocapitalize="characters">
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <div class="btn-row" style="margin-top:0">
+          <button class="btn" id="hostBtn">📋 主设备（平板）</button>
+          <button class="btn" id="playerBtn">📱 加入游戏</button>
+        </div>
+      </div>
+    </div>
+    <p class="muted small" style="margin-top:12px">主设备 = 平板游戏桌（记分、随机指定大聪明）；其它设备用房间号加入。</p>
+  </div>
+
+  <div class="card">
+    <h3>🚀 3. 服务器怎么跑起来？（本机三步）</h3>
+    <ol>
+      <li>编译：<code>powershell -ExecutionPolicy Bypass -File scripts/build.ps1</code></li>
+      <li>启动：<code>powershell -ExecutionPolicy Bypass -File scripts/run.ps1</code>（默认 <code>http://localhost:8080</code>）</li>
+      <li>内网穿透（任选其一），把公网地址填到上面：
+        <br>· Cloudflare：<code>cloudflared tunnel --url http://localhost:8080</code>
+        <br>· ngrok：<code>ngrok http 8080</code>
+        <br>· frp / 花生壳：见仓库 README</li>
+    </ol>
+    <p class="muted small">详细操作流程见仓库 <a href="https://github.com/" id="readmeLink">README.md</a> 与 <a href="RULES.md">RULES.md</a>。</p>
+  </div>
+
+  <div class="card">
+    <h3>📖 规则速记</h3>
+    <p>全场同一个冷僻词：🧠 <b>大聪明</b>（公开）听解释并指认老实人；🔑 <b>老实人</b>看得到词义；🎲 其余人都是 <b>瞎掰人</b>，现场编。</p>
+    <p>指认对 → 大聪明 + 老实人得分；指认错 → 只有被指认的瞎掰人得分；🟨 黄牌打中瞎掰人 -1、冤枉老实人 -3。</p>
+  </div>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const input = $("serverInput");
+const status = $("pingStatus");
+
+try {
+  const saved = localStorage.getItem("xbw_server");
+  if (saved) input.value = saved;
+} catch {}
+
+function base() {
+  return input.value.trim().replace(/\/+$/, "");
+}
+
+function save() {
+  try { localStorage.setItem("xbw_server", base()); } catch {}
+}
+
+function setStatus(msg, ok) {
+  status.textContent = msg;
+  status.className = "status " + (ok ? "ok" : "bad");
+}
+
+async function ping() {
+  const b = base();
+  if (!b) { setStatus("请先填写服务器地址", false); return false; }
+  setStatus("连接中…", true);
+  try {
+    const res = await fetch(b + "/api/ping", { cache: "no-store" });
+    const data = await res.json();
+    if (data.ok) {
+      save();
+      setStatus(`✓ 已连接（${data.server} · 词库 ${data.words} 词）`, true);
+      return true;
+    }
+    setStatus("服务器返回异常：" + (data.error || ""), false);
+    return false;
+  } catch (e) {
+    setStatus("连接失败：确认服务器已启动、地址正确、穿透已开。", false);
+    return false;
+  }
+}
+
+$("pingBtn").addEventListener("click", ping);
+
+$("openBtn").addEventListener("click", async () => {
+  if (await ping()) location.href = base() + "/";
+});
+
+$("hostBtn").addEventListener("click", async () => {
+  if (await ping()) location.href = base() + "/";
+});
+
+$("playerBtn").addEventListener("click", async () => {
+  if (!(await ping())) return;
+  const room = $("roomInput").value.trim().toUpperCase();
+  location.href = base() + "/?room=" + encodeURIComponent(room);
+});
+
+$("roomInput").addEventListener("input", (e) => {
+  e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+});
+
+// 自动 ping 一次（有保存过地址时）
+if (input.value) ping();
+</script>
+</body>
+</html>
