@@ -10,6 +10,7 @@
     "build:java": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
     "build:words": "powershell -ExecutionPolicy Bypass -File scripts/wordpack.ps1",
     "test": "node scripts/frontend-smoke.js",
+    "test:auto": "node scripts/autotest.js",
     "test:e2e": "powershell -ExecutionPolicy Bypass -File scripts/e2e-test.ps1"
   },
   "engines": {

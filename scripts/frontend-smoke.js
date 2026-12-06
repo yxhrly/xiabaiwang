@@ -42,11 +42,15 @@ const sandbox = {
     addEventListener() {},
   },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  location: { origin: "http://localhost:8080", search: "" },
+  sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+  location: { origin: "http://localhost:8080", search: "", pathname: "/" },
   fetch: async () => ({ json: async () => ({ ok: false, error: "stub" }) }),
   setInterval: () => 0,
   clearInterval() {},
+  setTimeout: () => 0,
+  clearTimeout() {},
   confirm: () => true,
+  scrollTo() {},
   encodeURIComponent,
   decodeURIComponent,
 };
@@ -171,6 +175,13 @@ check("landing view", () => {
   vm.runInContext("session = null; state = null; render();", sandbox);
 });
 
+console.log("== test console ==");
+check("test console view", () => {
+  vm.runInContext("renderTestConsole();", sandbox);
+  if (!app.innerHTML.includes("测试模式")) throw new Error("test console missing");
+  if (!app.innerHTML.includes("testGrid")) throw new Error("test grid missing");
+});
+
 console.log("== host views ==");
 for (const phase of ["lobby", "read", "explain", "accuse", "reveal", "final"]) {
   check(`host / ${phase}`, () => {
@@ -190,8 +201,53 @@ for (const phase of ["lobby", "read", "explain", "accuse", "reveal", "final"]) {
   }
 }
 
-if (failed) {
-  console.log(`\n${failed} CHECK(S) FAILED`);
-  process.exit(1);
-}
-console.log("\nALL FRONTEND CHECKS PASSED");
+console.log("== deep-link boot (?room=&token=，测试面板用) ==");
+(async () => {
+  const app2 = makeEl();
+  const cache = new Map();
+  const get = (id) => {
+    if (id === "app") return app2;
+    if (!cache.has(id)) cache.set(id, makeEl());
+    return cache.get(id);
+  };
+  const fakeState = {
+    roomCode: "ABC123", phase: "lobby", roundIdx: 0, totalRounds: 5, role: "player",
+    minPlayers: 3, maxPlayers: 9,
+    settings: { totalRounds: 5, scoreRight: 2, scoreWrong: 2, warnEnabled: true, chiefMode: "random" },
+    players: [{ id: 1, name: "我", score: 0, online: true, isMe: true, ready: false, explained: false }],
+    pending: 0, chiefId: null, accusedId: null, warnUsed: false, warnEnabled: true,
+  };
+  const sb2 = {
+    console, JSON, Math, Date, URLSearchParams, encodeURIComponent, decodeURIComponent,
+    setTimeout: () => 0, clearTimeout() {},
+    setInterval: () => 0, clearInterval() {},
+    document: { getElementById: get, querySelectorAll: () => [], addEventListener() {} },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+    location: { origin: "http://localhost:8080", search: "?room=ABC123&token=tok", pathname: "/" },
+    fetch: async () => ({ json: async () => ({ ok: true, state: fakeState }) }),
+    confirm: () => true,
+    scrollTo() {},
+  };
+  sb2.window = sb2;
+  vm.createContext(sb2);
+  vm.runInContext(src, sb2);
+
+  const ephemeral = vm.runInContext("session && session.ephemeral === true", sb2);
+  check("deep-link session marked ephemeral", () => {
+    if (ephemeral !== true) throw new Error("session not ephemeral");
+  });
+  check("deep-link shows connecting view before first state", () => {
+    if (!app2.innerHTML.includes("连接中")) throw new Error("missing connecting view");
+  });
+  await new Promise((r) => setTimeout(r, 80));
+  check("deep-link renders player view after state", () => {
+    if (!app2.innerHTML.includes("已加入房间")) throw new Error("missing player view");
+  });
+
+  if (failed) {
+    console.log(`\n${failed} CHECK(S) FAILED`);
+    process.exit(1);
+  }
+  console.log("\nALL FRONTEND CHECKS PASSED");
+})();

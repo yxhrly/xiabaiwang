@@ -86,7 +86,7 @@
   .btn.warn { background: rgba(255, 209, 102, .22); border: 1px solid rgba(255,209,102,.6); color: var(--gold); }
   .btn-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
 
-  input[type="text"], input[type="number"], select {
+  input[type="text"], input[type="password"], input[type="number"], select {
     width: 100%; padding: 13px 16px; border-radius: 14px;
     border: 2px solid rgba(255,255,255,.16);
     background: rgba(0,0,0,.22); color: var(--text);
@@ -249,6 +249,30 @@
   }
   .result-banner.right { background: rgba(61,220,151,.16); border: 1px solid rgba(61,220,151,.5); color: var(--good); }
   .result-banner.wrong { background: rgba(255,94,122,.16); border: 1px solid rgba(255,94,122,.5); color: var(--accent); }
+
+  /* ---- 测试模式（一屏主桌 + 6 玩家） ---- */
+  .test-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; }
+  .test-frame {
+    display: flex; flex-direction: column;
+    border: 1px solid var(--card-border); border-radius: 16px; overflow: hidden;
+    background: #150b28; height: 560px; box-shadow: 0 14px 30px rgba(0,0,0,.3);
+  }
+  .test-frame.host { grid-column: 1 / -1; height: 660px; border-color: rgba(255,209,102,.45); }
+  .test-frame .frame-label {
+    padding: 8px 14px; font-size: 13px; font-weight: 800; letter-spacing: 1px;
+    background: rgba(255,255,255,.08); color: var(--gold);
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .test-frame iframe { flex: 1; width: 100%; border: 0; background: var(--bg1); }
+  .test-log {
+    font-family: Consolas, "Courier New", monospace; font-size: 12.5px;
+    background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1); border-radius: 12px;
+    padding: 10px 14px; max-height: 150px; overflow: auto; line-height: 1.9; white-space: pre-wrap;
+    color: #9fe6c0; margin-top: 12px;
+  }
+  .test-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .test-status .pill { margin-left: 0; }
+  .pill.hot { background: rgba(255,209,102,.18); color: var(--gold); font-weight: 700; }
 </style>
 </head>
 <body>
@@ -267,9 +291,15 @@ let pollTimer = null;
 
 try { session = JSON.parse(localStorage.getItem("xbw_session") || "null"); } catch { session = null; }
 
+let ephemeralSession = false;
 function saveSession() {
-  if (session) localStorage.setItem("xbw_session", JSON.stringify(session));
-  else localStorage.removeItem("xbw_session");
+  // 深链/测试面板的会话只存在于内存，不碰本机 localStorage（同源多面板共享存储）
+  if (session) {
+    ephemeralSession = !!session.ephemeral;
+    if (!ephemeralSession) localStorage.setItem("xbw_session", JSON.stringify(session));
+  } else if (!ephemeralSession) {
+    localStorage.removeItem("xbw_session");
+  }
 }
 
 function esc(s) {
@@ -800,8 +830,21 @@ function landingView(err) {
           <label>你的昵称</label>
           <input type="text" id="nameInput" maxlength="10" placeholder="例如：掰王本王">
         </div>
-        <div class="err" id="joinErr">${err ? esc(err) : ""}</div>
+        <div class="err" id="joinErr">${err && !err.includes("测试模式") ? esc(err) : ""}</div>
         <div class="btn-row" style="margin-top:6px"><button class="btn btn-primary big" id="joinBtn">加入房间</button></div>
+      </div>
+      <div class="card">
+        <h3>🧪 测试模式（密码保护）</h3>
+        <div class="muted small" style="margin-bottom:12px">
+          一个设备同屏显示 <b>主桌 + 6 名玩家</b>（各自独立视图），进入后<b>自动开房、自动打满 3 轮</b>，
+          覆盖猜对 / 猜错 / 黄牌命中 / 黄牌冤枉全部计分路径，用于验收规则。
+        </div>
+        <div class="field">
+          <label>密码</label>
+          <input type="password" id="testPw" maxlength="6" placeholder="6 位密码" autocomplete="off">
+        </div>
+        <div class="err" id="testErr">${err && err.includes("测试模式") ? esc(err) : ""}</div>
+        <div class="btn-row" style="margin-top:4px"><button class="btn ghost" id="testBtn">进入测试模式 🧪</button></div>
       </div>
       <div class="rules">
         每轮全场看<b>同一个冷僻词</b>：🧠 <b>大聪明</b>（公开身份）负责听解释并指认老实人；🔑 <b>老实人</b>看得到真实词义；🎲 其余人都是 <b>瞎掰人</b>，现场编。<br>
@@ -817,7 +860,7 @@ function render(err) {
     html = landingView(err);
   } else if (!state) {
     html = `<div class="wrap center fade" style="padding-top:80px"><div class="waiting-anim">⏳</div><div class="muted" style="margin-top:12px">连接中…</div></div>`;
-  } else if (session.role === "host") {
+  } else if ((state && state.role === "host") || session.role === "host") {
     html = hostView(err);
   } else {
     html = playerView(err);
@@ -871,6 +914,26 @@ function bind(err) {
       startPoll();
     } finally { busy = false; }
   });
+
+  /* 测试模式入口（密码 000000） */
+  on("testBtn", () => {
+    const v = (document.getElementById("testPw").value || "").trim();
+    if (v !== TEST_PASSWORD) {
+      document.getElementById("testErr").textContent = "密码不对（测试模式专用密码）";
+      return;
+    }
+    try { sessionStorage.setItem("xbw_test", "1"); } catch { /* 忽略 */ }
+    location.href = location.pathname + "?test=1";
+  });
+  const testPw = document.getElementById("testPw");
+  if (testPw) {
+    testPw.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        const btn = document.getElementById("testBtn");
+        if (btn) btn.click();
+      }
+    });
+  }
 
   on("readyBtn", () => act("ready"));
   on("leaveBtn", () => act("leave"));
@@ -933,9 +996,296 @@ function bind(err) {
   });
 }
 
+/* ---------------- 测试模式（密码 000000） ----------------
+ * 一个设备同屏：主桌 iframe + 6 个玩家 iframe（深链 /?room=&token= 自动登录）。
+ * 进入后自动开房并由机器人驱动整局，覆盖：
+ *   第 1 轮：黄牌打瞎掰人(-1/+1) + 指认真人(猜对 +2)
+ *   第 2 轮：黄牌冤枉老实人(-3) + 指认瞎掰人(猜错 +2)
+ *   第 3 轮：不出黄牌 + 指认真人(猜对 +2)   → 理论总分和 = 7
+ */
+
+const TEST_PASSWORD = "000000";
+const TEST = {
+  running: false,
+  paused: false,
+  done: false,
+  roomCode: null,
+  hostToken: null,
+  players: [],        // [{ id, name, token }]
+  roles: {},          // playerId -> { role, meaning }（每轮刷新）
+  cachedRound: -1,
+  delay: 750,
+  timer: null,
+  rounds: 3,
+};
+
+const BLUFF_TEXTS = [
+  "一种古代祭祀时念的口诀",
+  "方言里形容干活特别卖力的样子",
+  "旧时商铺用来记账的暗语",
+  "形容人走路一瘸一拐的模样",
+  "民间节日里互相赠送的小吃",
+  "工匠打磨木料时的手法名称",
+  "形容天气骤然变冷的说法",
+  "戏台上用来转场的道具统称",
+];
+
+const PHASE_CN = { lobby: "大厅", read: "看词", explain: "写解释", accuse: "指认", reveal: "揭晓", final: "终局" };
+
+function testLog(msg) {
+  const box = document.getElementById("testLog");
+  if (!box) return;
+  const time = new Date().toTimeString().slice(0, 8);
+  box.textContent = `[${time}] ${msg}\n` + box.textContent;
+}
+
+function updateTestStatus(s) {
+  const el = document.getElementById("testStatus");
+  if (!el) return;
+  const scores = s.players.map((p) => `${p.name} ${p.score}`).join(" · ");
+  el.innerHTML = `
+    <span class="pill hot">房间 ${esc(s.roomCode)}</span>
+    <span class="pill">阶段 ${PHASE_CN[s.phase] || s.phase}</span>
+    <span class="pill">第 ${Math.min(s.roundIdx + 1, s.totalRounds)} / ${s.totalRounds} 轮</span>
+    <span class="pill">${esc(scores)}</span>`;
+}
+
+function updateTestControls() {
+  const pause = document.getElementById("testPauseBtn");
+  if (pause) {
+    pause.disabled = TEST.done;
+    pause.textContent = TEST.paused ? "▶ 继续" : "⏸ 暂停";
+  }
+  const restart = document.getElementById("testRestartBtn");
+  if (restart) restart.disabled = !TEST.done;
+}
+
+function renderTestConsole(err) {
+  app.innerHTML = `
+    <div class="wrap wide fade">
+      <div class="hero" style="margin-bottom:14px">
+        <div class="logo" style="font-size:clamp(28px,6vw,44px)">🧪 测试模式</div>
+        <div class="tagline">一屏 = 主桌 + 6 名玩家 · 进入后自动打满 ${TEST.rounds} 轮</div>
+      </div>
+      ${err ? errHTML(err) : ""}
+      <div class="card">
+        <div class="test-status" id="testStatus"><span class="pill">初始化中…</span></div>
+        <div class="btn-row" style="margin-top:0;justify-content:flex-start">
+          <button class="btn" id="testPauseBtn">⏸ 暂停</button>
+          <button class="btn ghost" id="testRestartBtn" disabled>🔁 再来一局</button>
+          <a class="btn ghost" href="/" style="text-decoration:none">← 退出</a>
+        </div>
+        <div class="test-log" id="testLog">准备就绪…</div>
+      </div>
+      <div class="test-grid" id="testGrid"></div>
+    </div>`;
+  window.scrollTo(0, 0);
+  bindTestControls();
+}
+
+function bindTestControls() {
+  const on = (id, fn) => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener("click", fn);
+  };
+  on("testPauseBtn", () => {
+    TEST.paused = !TEST.paused;
+    testLog(TEST.paused ? "⏸ 已暂停" : "▶ 继续自动测试");
+    updateTestControls();
+  });
+  on("testRestartBtn", async () => {
+    if (!TEST.done) return;
+    const res = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "restart" });
+    if (!res.ok) { testLog("重开失败：" + res.error); return; }
+    TEST.done = false;
+    TEST.paused = false;
+    TEST.cachedRound = -1;
+    TEST.roles = {};
+    updateTestControls();
+    testLog("—— 再来一局 ——");
+    if (!TEST.running) { TEST.running = true; scheduleTestTick(300); }
+  });
+}
+
+function mapPlayerIds(state) {
+  for (const p of state.players) {
+    const t = TEST.players.find((x) => x.name === p.name);
+    if (t) t.id = p.id;
+  }
+}
+
+const tokenOf = (id) => (TEST.players.find((p) => p.id === id) || {}).token || null;
+
+async function cacheRoles() {
+  TEST.roles = {};
+  for (const p of TEST.players) {
+    const res = await api(`/api/state?room=${TEST.roomCode}&token=${encodeURIComponent(p.token)}`);
+    if (res.ok && res.state.me) {
+      TEST.roles[p.id] = { role: res.state.me.role, meaning: res.state.me.meaning };
+    }
+  }
+}
+
+async function testPost(playerId, type, data) {
+  const token = tokenOf(playerId);
+  if (!token) return null;
+  const r = await api("/api/action", { roomCode: TEST.roomCode, token, type, data });
+  if (!r.ok) testLog(`  ⚠️ ${type} → ${r.error}`); // 动作被拒时留痕，便于排查
+  return r;
+}
+
+function buildTestFrames() {
+  const grid = document.getElementById("testGrid");
+  if (!grid) return;
+  const src = (token) => `/?room=${encodeURIComponent(TEST.roomCode)}&token=${encodeURIComponent(token)}`;
+  let html = `
+    <div class="test-frame host">
+      <div class="frame-label"><span>🧠 主设备（平板游戏桌 · 记分 / 指定大聪明）</span><span>房间 ${esc(TEST.roomCode)}</span></div>
+      <iframe src="${src(TEST.hostToken)}"></iframe>
+    </div>`;
+  TEST.players.forEach((p, i) => {
+    html += `
+    <div class="test-frame">
+      <div class="frame-label"><span>${i + 1} 号 · ${esc(p.name)}</span></div>
+      <iframe src="${src(p.token)}"></iframe>
+    </div>`;
+  });
+  grid.innerHTML = html;
+}
+
+async function startTest() {
+  try {
+    testLog("创建房间…");
+    const room = await api("/api/create", {});
+    if (!room.ok) throw new Error(room.error || "创建房间失败");
+    TEST.roomCode = room.roomCode;
+    TEST.hostToken = room.hostToken;
+    testLog(`房间 ${TEST.roomCode} 已创建`);
+
+    const set = await api("/api/action", {
+      roomCode: TEST.roomCode, token: TEST.hostToken, type: "settings",
+      data: { totalRounds: TEST.rounds, scoreRight: 2, scoreWrong: 2, warnEnabled: true, chiefMode: "random" },
+    });
+    if (!set.ok) throw new Error(set.error || "设置失败");
+    testLog(`自定义方案：${TEST.rounds} 轮 · 计分 2/2 · 黄牌开 · 大聪明随机`);
+
+    for (let i = 1; i <= 6; i++) {
+      const j = await api("/api/join", { roomCode: TEST.roomCode, name: `测试${i}号` });
+      if (!j.ok) throw new Error(j.error || "玩家加入失败");
+      TEST.players.push({ id: null, name: j.name, token: j.token });
+      testLog(`玩家加入：${j.name}`);
+    }
+
+    const st = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "start" });
+    if (!st.ok) throw new Error(st.error || "开始失败");
+    mapPlayerIds(st.state);
+    testLog("🚀 自动测试开始");
+
+    buildTestFrames();
+    TEST.running = true;
+    scheduleTestTick(500);
+  } catch (e) {
+    testLog("❌ " + e.message);
+  }
+}
+
+function scheduleTestTick(ms) {
+  if (TEST.timer) clearTimeout(TEST.timer);
+  TEST.timer = setTimeout(testTick, ms);
+}
+
+async function testTick() {
+  if (!TEST.running) return;
+  try {
+    const res = await api(`/api/state?room=${TEST.roomCode}&token=${encodeURIComponent(TEST.hostToken)}`);
+    if (!res.ok) throw new Error(res.error || "状态获取失败");
+    const s = res.state;
+    updateTestStatus(s);
+
+    if (!TEST.paused && !TEST.done) {
+      if (s.phase === "read" && TEST.cachedRound !== s.roundIdx) {
+        TEST.cachedRound = s.roundIdx;
+        await cacheRoles();
+      }
+
+      if (s.phase === "lobby") {
+        const r = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "start" });
+        if (r.ok) testLog(`第 ${s.roundIdx + 1} 轮开始`);
+      } else if (s.phase === "read") {
+        for (const p of s.players) if (!p.ready) await testPost(p.id, "ready");
+      } else if (s.phase === "explain") {
+        for (const p of s.players) {
+          if (p.id === s.chiefId || p.explained) continue;
+          const info = TEST.roles[p.id] || {};
+          const text = info.role === "honest"
+            ? "老实人作答：" + String(info.meaning || "按词义解释").slice(0, 24)
+            : BLUFF_TEXTS[(p.id + s.roundIdx) % BLUFF_TEXTS.length];
+          await testPost(p.id, "explain", { text });
+        }
+      } else if (s.phase === "accuse") {
+        const bluffer = s.players.find((p) => p.id !== s.chiefId && p.id !== s.honestId);
+        if (s.warnEnabled && !s.warnUsed && bluffer) {
+          if (s.roundIdx === 0) {
+            await testPost(s.chiefId, "warn", { targetId: bluffer.id });
+            testLog(`🟨 第 1 轮：黄牌打瞎掰人（-1 / +1 路径）`);
+          } else if (s.roundIdx === 1) {
+            await testPost(s.chiefId, "warn", { targetId: s.honestId });
+            testLog(`🟨 第 2 轮：黄牌冤枉老实人（-3 路径）`);
+          }
+        }
+        const target = s.roundIdx % 2 === 0 ? s.honestId : (bluffer ? bluffer.id : s.honestId);
+        const r = await testPost(s.chiefId, "accuse", { targetId: target });
+        if (r && r.ok) {
+          testLog(`🎯 第 ${s.roundIdx + 1} 轮指认${target === s.honestId ? "老实人（猜对 +2/+2）" : "瞎掰人（猜错 +2）"}`);
+        }
+      } else if (s.phase === "reveal") {
+        const r = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "next" });
+        if (r.ok) testLog(`✅ 第 ${s.roundIdx + 1} 轮结算完成`);
+      } else if (s.phase === "final") {
+        TEST.done = true;
+        const sum = s.players.reduce((a, p) => a + p.score, 0);
+        const board = s.leaderboard.map((p) => `${p.name} ${p.score}`).join(" · ");
+        testLog(`🏁 自动测试完成！总分和 = ${sum}（理论值 7）· 冠军：${(s.winners || []).join("、")}`);
+        testLog(`   最终战绩：${board}`);
+        updateTestControls();
+      }
+    }
+  } catch (e) {
+    testLog("⚠️ " + e.message);
+  }
+  scheduleTestTick(TEST.delay);
+}
+
 /* ---- 启动 ---- */
 
 (async function boot() {
+  const params = new URLSearchParams(location.search);
+
+  // 测试模式：?test=1，需要先通过密码验证（sessionStorage 标记）
+  if (params.get("test") === "1") {
+    let ok = false;
+    try { ok = sessionStorage.getItem("xbw_test") === "1"; } catch { ok = false; }
+    if (!ok) {
+      session = null;
+      render("测试模式需要密码（000000）");
+      return;
+    }
+    renderTestConsole();
+    startTest();
+    return;
+  }
+
+  // 深链自动登录：/?room=XXXXXX&token=YYYY（测试面板 / 分享链接用），会话只存内存
+  const room = params.get("room");
+  const token = params.get("token");
+  if (room && token) {
+    session = { roomCode: room.trim().toUpperCase(), token: token.trim(), role: "player", ephemeral: true };
+    saveSession(); // 只置 ephemeral 标记，不写 localStorage
+    render();
+    startPoll();
+    return;
+  }
+
   if (session) {
     render();
     startPoll();
