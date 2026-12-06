@@ -59,6 +59,11 @@ public final class WordBook {
         return words.size();
     }
 
+    /** 按洗牌后的下标取词（配合 Room 的牌库使用）。 */
+    public Word at(int index) {
+        return words.get(index);
+    }
+
     /** 洗牌后抽取 n 个不重复的词；词库不足时允许重复补位。 */
     public List<Word> draw(int n) {
         List<Word> pool = new ArrayList<>(words);

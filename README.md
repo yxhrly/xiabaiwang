@@ -26,8 +26,8 @@ xiabaiwang/
 │   └── rules.html          ← 完整规则页
 ├── server/src/xiabaiwang/  ← Java 服务端（Json / WordBook / Room / GameServer）
 ├── tools/wordpack/         ← C++ 词库编译器（main.cpp + CMakeLists.txt）
-├── wordpacks/              ← default.txt（人写的词库）+ words.json（编译产物）
-└── scripts/                ← build.ps1 / run.ps1 / wordpack.ps1 / 测试脚本
+├── wordpacks/              ← default.txt（主词库 **1255 词**）+ batch1/2/4.txt（分批素材）+ words.json（编译产物）
+└── scripts/                ← build / run / wordpack / merge-words / e2e-test / autotest / tunnel
 ```
 
 ## 二、快速开始（本机跑起来）
@@ -76,11 +76,17 @@ powershell -ExecutionPolicy Bypass -File scripts/run.ps1    # 启动
 编译：
 
 ```powershell
+# 合并分批素材 → 去重 → 校验 ≥1000 词（当前 1255）
+powershell -ExecutionPolicy Bypass -File scripts/merge-words.ps1
+
 # 优先用 C++ 工具（cmake 或 g++，任一可用即可）；没有 C++ 工具链时脚本自动用 PowerShell 回退生成同样格式的 JSON
 powershell -ExecutionPolicy Bypass -File scripts/wordpack.ps1
 # 自定义输入/输出：
 powershell -ExecutionPolicy Bypass -File scripts/wordpack.ps1 -InputFile wordpacks\party.txt -Out wordpacks\words.json
 ```
+
+> **局内词语不重复**：服务端按「牌库制」抽词（`server.js` 的 `deck/usedWords`、`Room.java` 同款实现）——
+> 一局之内（含中途换题）绝不出现重复词，牌库抽空自动回洗。已由 e2e 测试用「连续换题 13 次、14 词零重复」断言覆盖。
 
 纯 C++ 工具的编译方式：
 
@@ -154,7 +160,7 @@ node scripts/frontend-smoke.js
 node scripts/autotest.js
 ```
 
-当前状态：**三套测试全部通过**（后端 50+ 断言 × Node/Java 双后端、前端 24 个视图、自动测试 14 项断言）。
+当前状态：**三套测试全部通过**（后端 55 项断言 × Node/Java 双后端，含「14 次抽词零重复」；前端 27 个视图；自动测试 14 项断言，总分和=7）。
 
 ### 🧪 测试模式（页面内，密码 000000）
 

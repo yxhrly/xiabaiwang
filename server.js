@@ -121,6 +121,8 @@ function createRoom() {
     settings: { totalRounds: 5, scoreRight: 2, scoreWrong: 2, warnEnabled: true, chiefMode: "random" },
     players: [],
     word: null,
+    deck: [],          // 本局词牌库（洗过的下标），抽完自动回洗
+    usedWords: new Set(), // 本局已出现过的词：一局之内绝不重复
     chiefId: null,
     honestId: null,
     accusedId: null,
@@ -169,9 +171,20 @@ function advanceIfReady(room) {
   return false;
 }
 
-/** 开始新一轮：抽词、指定大聪明与老实人。 */
+/** 从牌库取词：一局（含换题）之内保证不重复；牌库抽空自动回洗。 */
+function nextWord(room) {
+  for (;;) {
+    if (!room.deck.length) room.deck = shuffle(WORDS.map((_, i) => i));
+    const w = WORDS[room.deck.pop()];
+    if (room.usedWords.has(w.w)) continue; // 回洗后撞上本局已用过的词，跳过
+    room.usedWords.add(w.w);
+    return w;
+  }
+}
+
+/** 开始新一轮：抽词（局内不重复）、指定大聪明与老实人。 */
 function startRound(room) {
-  room.word = WORDS[Math.floor(Math.random() * WORDS.length)];
+  room.word = nextWord(room);
   const n = room.players.length;
 
   let chiefIdx;
@@ -257,6 +270,8 @@ function nextRound(room) {
 function restart(room) {
   room.roundIdx = 0;
   room.chiefCursor = 0;
+  room.deck = [];
+  room.usedWords = new Set();
   for (const p of room.players) {
     p.score = 0;
     p.delta = 0;

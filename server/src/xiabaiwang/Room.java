@@ -1,10 +1,14 @@
 package xiabaiwang;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -73,6 +77,8 @@ public final class Room {
     public Integer warnTargetId;
     public boolean warnUsed;
     private int chiefCursor = 0;   // 轮换模式游标
+    private final Deque<Integer> deck = new ArrayDeque<>();     // 本局词牌库（洗过的下标）
+    private final Set<String> usedWords = new HashSet<>();       // 本局已用过的词：局内绝不重复
 
     private final WordBook book;
 
@@ -112,9 +118,24 @@ public final class Room {
 
     /* ---------------- 回合流转 ---------------- */
 
-    /** 开始新一轮：抽词、指定大聪明与老实人。 */
+    /** 从牌库取词：一局（含换题）之内保证不重复；牌库抽空自动回洗。 */
+    private WordBook.Word nextWord() {
+        for (;;) {
+            if (deck.isEmpty()) {
+                List<Integer> idx = new ArrayList<>();
+                for (int i = 0; i < book.size(); i++) idx.add(i);
+                shuffle(idx);
+                deck.addAll(idx);
+            }
+            WordBook.Word w = book.at(deck.pop());
+            if (!usedWords.add(w.w)) continue; // 回洗后撞上本局已用过的词，跳过
+            return w;
+        }
+    }
+
+    /** 开始新一轮：抽词（局内不重复）、指定大聪明与老实人。 */
     public void startRound() {
-        word = book.random();
+        word = nextWord();
         int n = players.size();
 
         int chiefIdx;
@@ -295,6 +316,8 @@ public final class Room {
     public void restart() {
         roundIdx = 0;
         chiefCursor = 0;
+        deck.clear();
+        usedWords.clear();
         for (Player p : players) {
             p.score = 0;
             p.delta = 0;

@@ -66,6 +66,16 @@ Assert ($r.state.phase -eq "read") "phase=read"
 $hostState = $r.state
 Assert ($hostState.word.w -and $hostState.word.m) "host sees word + meaning: $($hostState.word.w)"
 
+# 局内词语不重复：连续换题 13 次（共抽 14 词），牌库制保证全部不同
+$seenWords = New-Object System.Collections.Generic.HashSet[string]
+[void]$seenWords.Add($hostState.word.w)
+for ($i = 0; $i -lt 13; $i++) {
+    $rr = Act $code $hostTok "reroll"
+    [void]$seenWords.Add($rr.state.word.w)
+}
+Assert ($seenWords.Count -eq 14) "14 次抽词零重复（实际 $($seenWords.Count) 个不同词）"
+$hostState = (GetState $code $hostTok).state   # 换题会重抽身份，重取主设备状态
+
 $players = @()
 foreach ($n in @("阿强", "小美", "老李")) {
     $st = (GetState $code $tokens[$n]).state
