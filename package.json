@@ -1,0 +1,18 @@
+{
+  "name": "xiabaiwang",
+  "version": "2.0.0",
+  "private": true,
+  "description": "瞎掰王多人联机派对游戏：CPP(词库工具)+HTML(前端)+Java/Node 双后端，同一套协议",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "start:java": "powershell -ExecutionPolicy Bypass -File scripts/run.ps1",
+    "build:java": "powershell -ExecutionPolicy Bypass -File scripts/build.ps1",
+    "build:words": "powershell -ExecutionPolicy Bypass -File scripts/wordpack.ps1",
+    "test": "node scripts/frontend-smoke.js",
+    "test:e2e": "powershell -ExecutionPolicy Bypass -File scripts/e2e-test.ps1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

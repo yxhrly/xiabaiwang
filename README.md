@@ -1,43 +1,56 @@
-# 瞎掰王 · CPP + HTML + JAVA 混合联机版
+# 瞎掰王 · CPP + HTML + JAVA/Node 混合联机版
 
 > 规则提取自视频 [《你在瞎说什么东西啊……》（BV1ZVxf6ZENs，小潮院长）](https://www.bilibili.com/video/BV1ZVxf6ZENs/)，
 > 并与官方桌游《瞎掰王》（9upper）规则交叉校对，详见 [RULES.md](RULES.md)。
 > 半成品（`xiabaiwang.html` / `xiabaiwang-online`）中「每人一个词、全场投票、没有大聪明」等错误规则已修正。
+>
+> **不依赖 GitHub**：游戏本体在本机跑（Node 或 Java 二选一），配内网穿透即可联机；GitHub 仅作为可选的源码托管/入口页（见第六节）。
 
-## 一、这是什么（三种语言各干啥）
+## 一、这是什么（各语言各干啥）
 
 | 语言 | 位置 | 作用 |
 | --- | --- | --- |
-| **Java 21** | `server/src/xiabaiwang/` | 游戏服务器：房间、身份发放、发言/指认/黄牌状态机、计分、静态托管（标准库实现，**零第三方依赖**） |
-| **HTML/CSS/JS** | `public/` | 游戏前端：`index.html` 同时包含「主设备（平板游戏桌）」与「玩家」两套视图，`rules.html` 是规则页；仓库根 `index.html` 是 GitHub Pages 配置台 |
+| **Node.js** | `server.js` | 游戏服务器（**推荐，免编译**）：`node server.js` 直接跑，零第三方依赖 |
+| **Java 21** | `server/src/xiabaiwang/` | 同一套协议的 Java 版服务端（标准库实现，零第三方依赖），二选一启动 |
+| **HTML/CSS/JS** | `public/` | 游戏前端：`index.html` 同时包含「主设备（平板游戏桌）」与「玩家」两套视图，`rules.html` 是规则页；仓库根 `index.html` 是可选的配置入口页 |
 | **C++17** | `tools/wordpack/` | 词库编译器 `wordpack`：把 `词\|拼音\|释义` 文本编译成服务端读取的 `wordpacks/words.json`（带查重与格式校验） |
 
 ```
 xiabaiwang/
-├── index.html              ← GitHub Pages 配置台（连接服务器 / 打开游戏）
+├── index.html              ← 可选配置入口页（GitHub Pages 或双击本地当启动器）
+├── package.json            ← npm scripts（start / test 等）
 ├── README.md  RULES.md     ← 本文件 + 规则说明
-├── public/                 ← 游戏前端（Java 服务器托管）
+├── server.js               ← Node 服务端（推荐，免编译）
+├── public/                 ← 游戏前端（Node / Java 服务器托管，通用）
 │   ├── index.html          ← 主设备 + 玩家双视图
 │   └── rules.html          ← 完整规则页
 ├── server/src/xiabaiwang/  ← Java 服务端（Json / WordBook / Room / GameServer）
 ├── tools/wordpack/         ← C++ 词库编译器（main.cpp + CMakeLists.txt）
 ├── wordpacks/              ← default.txt（人写的词库）+ words.json（编译产物）
-└── scripts/                ← build.ps1 / run.ps1 / wordpack.ps1
+└── scripts/                ← build.ps1 / run.ps1 / wordpack.ps1 / 测试脚本
 ```
 
 ## 二、快速开始（本机跑起来）
 
-前置：**JDK 21+**（本机已内置 `E:\办公\AI产物\ACgame\AssettoJava\jdk-21.0.2+13`，脚本会自动探测；也可设 `JAVA_HOME`）。不需要 Maven / Node / Gradle。
+### 方式 A：Node.js（推荐，免编译）
+
+前置：Node.js 18+（本机在 `D:\node.exe`）。
 
 ```powershell
-# 1) 编译 Java 服务端
-powershell -ExecutionPolicy Bypass -File scripts/build.ps1
-
-# 2) 启动（默认 8080 端口）
-powershell -ExecutionPolicy Bypass -File scripts/run.ps1
+cd E:\办公\AI产物\xiabaiwang
+node server.js          # 或 npm start
 ```
 
-浏览器打开 <http://localhost:8080> 即可。换端口：`$env:PORT=9000` 后再执行 run.ps1。
+### 方式 B：Java（原混合方案）
+
+前置：**JDK 21+**（本机已内置 `E:\办公\AI产物\ACgame\AssettoJava\jdk-21.0.2+13`，脚本会自动探测；也可设 `JAVA_HOME`）。不需要 Maven / Gradle。
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/build.ps1   # 编译（一次即可）
+powershell -ExecutionPolicy Bypass -File scripts/run.ps1    # 启动
+```
+
+两种方式都监听 **8080**，浏览器打开 <http://localhost:8080> 即可。换端口：`$env:PORT=9000` 后再启动（Node 直接生效；Java 走 run.ps1 同样生效）。
 
 ## 三、对局操作流程（平板 + 手机）
 
@@ -77,7 +90,7 @@ cmake --build tools/wordpack/build --config Release
 tools\wordpack\build\Release\wordpack.exe wordpacks\default.txt -o wordpacks\words.json
 ```
 
-> 换词库后重启 Java 服务器生效；也可用环境变量 `WORDS_FILE=wordpacks\party.json` 指定别的文件。
+> 换词库后重启服务器（Node 或 Java）生效；也可用环境变量 `WORDS_FILE=wordpacks\party.json` 指定别的文件。
 > 本机当前**未安装 C++ 工具链**，所以仓库里已放好预生成的 `wordpacks/words.json`；C++ 源码可先在装了 VS / MinGW / CMake 的机器上编译。
 > 注意：Windows 下该工具使用窄字符文件路径，**输入/输出请用相对路径或纯英文路径**（脚本已自动转成工程内相对路径，正常用法不受影响）。
 
@@ -93,33 +106,29 @@ tools\wordpack\build\Release\wordpack.exe wordpacks\default.txt -o wordpacks\wor
 | **花生壳 / 贝锐** | 客户端映射本机 8080 端口 | 国内直连，无需命令行 |
 
 注意：
-- Windows 防火墙需放行 Java 的 8080 端口（首次启动弹窗选「允许」）。
+- Windows 防火墙需放行 8080 端口（首次启动弹窗选「允许」；Node 与 Java 都一样）。
 - 局域网同 WiFi 玩不需要穿透，直接用 `http://<平板局域网IP>:8080`（如 `http://192.168.1.5:8080`）。
 
-## 六、GitHub 配置（配置台网站 + 源码托管）
+## 六、GitHub（可选，不走也完全能玩）
 
-本机没有你的 GitHub 凭据，所以**仓库文件已全部准备好**，你只需要执行下面的命令（需要先 `git config` 好用户名邮箱，并安装 Git）：
+**不配 GitHub 的玩法**：本机 `node server.js` + 内网穿透，朋友直接访问穿透地址即可，根目录的入口页 `index.html` 双击本地打开也能当启动器（填穿透地址 → 测试连接 → 进游戏）。
+
+如果你还想把源码托管到 GitHub（本机没有你的凭据，命令已备好，需先装 Git 并配置 `user.name`/`user.email`）：
 
 ```powershell
 cd E:\办公\AI产物\xiabaiwang
-git init
+git init            # 已初始化过可跳过
 git add .
-git commit -m "xiabaiwang: CPP+HTML+JAVA mixed online party game"
+git commit -m "xiabaiwang: CPP+HTML+JAVA/Node mixed online party game"
 # 在 github.com 新建一个空仓库（不要勾选 README），然后：
 git remote add origin https://github.com/<你的用户名>/<仓库名>.git
 git branch -M main
 git push -u origin main
 ```
 
-开启 **GitHub Pages 配置台**（仓库根目录的 `index.html` 会自动成为站点首页）：
+想要公网入口页再开 GitHub Pages（可选）：仓库 → `Settings` → `Pages` → 分支 `main`、目录 `/ (root)` → Save，1 分钟后访问 `https://<你的用户名>.github.io/<仓库名>/`，在配置台填穿透地址进入游戏。
 
-1. 仓库 → `Settings` → `Pages`
-2. `Source` 选 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)` → Save
-3. 等 1 分钟，访问 `https://<你的用户名>.github.io/<仓库名>/`
-4. 在配置台填入你的内网穿透地址 → 「测试连接」→ 「进入游戏」
-
-> 说明：GitHub Pages 只能托管静态页，**游戏本体（Java 服务器）必须在你的电脑上运行**，配置台负责把玩家引导到你开的穿透地址。这就是「GitHub 配置网站 + 内网穿透」的组合方式。
-> 如果你想直接把仓库开源共享，把 `README.md` 里的占位链接改成你自己的仓库地址即可。
+> 说明：GitHub Pages 只能托管静态页，**游戏本体必须在你的电脑上运行**（Node 或 Java 均可），配置台只负责把玩家引导到你的穿透地址。
 
 ## 七、测试
 
@@ -131,16 +140,22 @@ powershell -ExecutionPolicy Bypass -File scripts/e2e-test.ps1
 node scripts/frontend-smoke.js
 ```
 
-当前状态：**两套测试全部通过**（后端 50+ 断言，前端 23 个视图）。
+当前状态：**两套测试全部通过**（后端 50+ 断言 × Node/Java 双后端各跑一遍，前端 23 个视图）。
+
+```powershell
+# 指定后端地址测试（默认 http://localhost:8080）
+powershell -ExecutionPolicy Bypass -File scripts/e2e-test.ps1 -Base http://localhost:8081
+```
 
 ## 八、常见问题
 
 | 问题 | 处理 |
 | --- | --- |
-| `找不到 JDK` | 安装 JDK 21，或设置 `JAVA_HOME` 指向 JDK 目录；本机脚本已内置探测路径 |
+| 用 Java 还是 Node？ | **都行，二选一**：Node 免编译（`node server.js`），Java 是原混合方案；两者协议、前端、词库完全通用，测试均通过 |
+| `找不到 JDK` | 用 Node 方式可忽略；走 Java 则安装 JDK 21 或设置 `JAVA_HOME`，脚本已内置探测路径 |
 | 端口被占用 | `$env:PORT=9000` 换端口；穿透命令里的端口也要同步换 |
 | 玩家打不开页面 | 确认穿透地址与本机地址一致、服务器在运行、防火墙已放行 |
-| 想改默认计分/轮数 | 平板开局前的「自定义方案」里改，或改 `server/src/xiabaiwang/Room.java` 里的默认值 |
+| 想改默认计分/轮数 | 平板开局前的「自定义方案」里改，或改 `server.js` / `Room.java` 里的默认值 |
 | 房间多久过期 | 闲置 3 小时自动回收；平板「关闭房间」立即解散 |
 
 ## 九、规则出处

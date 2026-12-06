@@ -70,13 +70,13 @@
 <div class="wrap">
   <div class="hero">
     <div class="logo">瞎掰王</div>
-    <div class="tagline">GitHub 配置台 · 连接你的游戏服务器（Java）+ 内网穿透</div>
+    <div class="tagline">配置入口页 · 连接你的游戏服务器（Node / Java）+ 内网穿透</div>
   </div>
 
   <div class="card">
     <h3>🔌 1. 连接游戏服务器</h3>
     <p class="muted small" style="margin-bottom:12px">
-      游戏服务器跑在你的电脑上（Java），通过内网穿透获得一个公网地址。把地址填到这里（也可以是局域网 <code>http://192.168.x.x:8080</code>）。
+      游戏服务器跑在你的电脑上（<b>Node 或 Java</b> 二选一），通过内网穿透获得一个公网地址。把地址填到这里（也可以是局域网 <code>http://192.168.x.x:8080</code>）。
     </p>
     <label>服务器地址</label>
     <input type="text" id="serverInput" placeholder="https://xxxx-xxxx-xxxx.trycloudflare.com" autocomplete="off">
@@ -107,14 +107,15 @@
   <div class="card">
     <h3>🚀 3. 服务器怎么跑起来？（本机三步）</h3>
     <ol>
-      <li>编译：<code>powershell -ExecutionPolicy Bypass -File scripts/build.ps1</code></li>
-      <li>启动：<code>powershell -ExecutionPolicy Bypass -File scripts/run.ps1</code>（默认 <code>http://localhost:8080</code>）</li>
+      <li>启动（二选一）：<code>node server.js</code>（免编译，推荐）或
+        <code>powershell -ExecutionPolicy Bypass -File scripts/run.ps1</code>（Java，首次先 <code>scripts/build.ps1</code>）→ 默认 <code>http://localhost:8080</code></li>
       <li>内网穿透（任选其一），把公网地址填到上面：
         <br>· Cloudflare：<code>cloudflared tunnel --url http://localhost:8080</code>
         <br>· ngrok：<code>ngrok http 8080</code>
         <br>· frp / 花生壳：见仓库 README</li>
+      <li>不开穿透也能玩：同一 WiFi 下直接用 <code>http://&lt;本机局域网IP&gt;:8080</code></li>
     </ol>
-    <p class="muted small">详细操作流程见仓库 <a href="https://github.com/" id="readmeLink">README.md</a> 与 <a href="RULES.md">RULES.md</a>。</p>
+    <p class="muted small">详细操作流程见仓库 <a href="https://github.com/" id="readmeLink">README.md</a> 与 <a href="RULES.md">RULES.md</a>（GitHub 为可选项，不配也能玩）。</p>
   </div>
 
   <div class="card">

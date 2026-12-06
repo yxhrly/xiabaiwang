@@ -298,7 +298,8 @@ public final class GameServer {
     }
 
     private static String sanitizeName(String raw) {
-        return raw.replaceAll("[\\p{Cntrl}<>]", "").trim();
+        String s = raw.replaceAll("[\\p{Cntrl}<>]", "").trim();
+        return s.length() > 10 ? s.substring(0, 10) : s;
     }
 
     /* ---------------- 动作 ---------------- */

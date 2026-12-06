@@ -31,7 +31,7 @@ function Refresh($room, $list) {
 
 Write-Host "== 1. ping / 静态页 ==" -ForegroundColor Cyan
 $ping = Invoke-RestMethod "$Base/api/ping"
-Assert ($ping.ok -and $ping.server -eq "java") "ping ok, server=java, words=$($ping.words)"
+Assert ($ping.ok -and $ping.server -in @("java", "node")) "ping ok, server=$($ping.server), words=$($ping.words)"
 $html = (Invoke-WebRequest "$Base/" -UseBasicParsing).Content
 Assert ($html -match "瞎掰王" -and $html -match "createBtn") "index.html served"
 $rules = (Invoke-WebRequest "$Base/rules.html" -UseBasicParsing).Content
