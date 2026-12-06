@@ -96,18 +96,29 @@ tools\wordpack\build\Release\wordpack.exe wordpacks\default.txt -o wordpacks\wor
 
 ## 五、内网穿透（让朋友从公网加入）
 
-先在本机跑起服务器（第二步），再任选一种穿透：
+先在本机跑起服务器（第二步），再任选一种：
+
+### 一键脚本（推荐，自动选可用方案）
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/tunnel.ps1
+```
+
+按可用性自动降级：优先 **cloudflared**（无密码页，脚本会自动从 GitHub/镜像下载到 `tools/cloudflared.exe`），拿不到就切 **localtunnel**（npx 免安装）。输出里的 `https://...` 直接发给朋友。
+
+### 手动方案
 
 | 方案 | 命令 | 说明 |
 | --- | --- | --- |
-| **Cloudflare 快速隧道**（推荐，免费免注册） | `cloudflared tunnel --url http://localhost:8080` | 输出 `https://xxx.trycloudflare.com`，填进配置台即可 |
-| **ngrok** | `ngrok http 8080` | 免费版地址每次重启会变 |
-| **frp** | 需自备一台有公网 IP 的服务器，配置 `frps`/`frpc` | 地址固定，适合长期开黑 |
-| **花生壳 / 贝锐** | 客户端映射本机 8080 端口 | 国内直连，无需命令行 |
+| **localtunnel**（本机实测可用） | `$env:npm_config_cache="$PWD\.npm-cache"; npx --yes localtunnel --port 8080` | 输出 `https://xxx.loca.lt`；**首次访问会要密码 = 访客自己的公网 IP**（百度搜「我的IP」），输一次后有 cookie |
+| **Cloudflare 快速隧道** | `node scripts/download-cloudflared.js` 后 `tools\cloudflared.exe tunnel --url http://localhost:8080` | 输出 `https://xxx.trycloudflare.com`，无密码页（GitHub 直连不稳时脚本自动走镜像） |
+| **ngrok** | `ngrok http 8080` | 需注册拿 authtoken，免费版地址每次重启会变 |
+| **frp / 花生壳** | 需自备公网服务器或国内穿透服务 | 地址固定，适合长期开黑 |
 
 注意：
 - Windows 防火墙需放行 8080 端口（首次启动弹窗选「允许」；Node 与 Java 都一样）。
 - 局域网同 WiFi 玩不需要穿透，直接用 `http://<平板局域网IP>:8080`（如 `http://192.168.1.5:8080`）。
+- 免费隧道的网址**重启后会变**，重新跑一次脚本拿新地址即可。
 
 ## 六、GitHub（可选，不走也完全能玩）
 
