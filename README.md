@@ -126,26 +126,27 @@ powershell -ExecutionPolicy Bypass -File scripts/tunnel.ps1
 - 局域网同 WiFi 玩不需要穿透，直接用 `http://<平板局域网IP>:8080`（如 `http://192.168.1.5:8080`）。
 - 免费隧道的网址**重启后会变**，重新跑一次脚本拿新地址即可。
 
-## 六、GitHub（可选，不走也完全能玩）
+## 六、GitHub 部署（已完成）
 
-**不配 GitHub 的玩法**：本机 `node server.js` + 内网穿透，朋友直接访问穿透地址即可，根目录的入口页 `index.html` 双击本地打开也能当启动器（填穿透地址 → 测试连接 → 进游戏）。
+| 资产 | 地址 |
+| --- | --- |
+| **源码仓库** | https://github.com/yxhrly/xiabaiwang （main 分支） |
+| **GitHub Pages 配置入口站** | https://yxhrly.github.io/xiabaiwang/ |
 
-如果你还想把源码托管到 GitHub（本机没有你的凭据，命令已备好，需先装 Git 并配置 `user.name`/`user.email`）：
+日常更新就是标准 git 流程（远端已配好）：
 
 ```powershell
 cd E:\办公\AI产物\xiabaiwang
-git init            # 已初始化过可跳过
 git add .
-git commit -m "xiabaiwang: CPP+HTML+JAVA/Node mixed online party game"
-# 在 github.com 新建一个空仓库（不要勾选 README），然后：
-git remote add origin https://github.com/<你的用户名>/<仓库名>.git
-git branch -M main
-git push -u origin main
+git commit -m "your change"
+git push
 ```
 
-想要公网入口页再开 GitHub Pages（可选）：仓库 → `Settings` → `Pages` → 分支 `main`、目录 `/ (root)` → Save，1 分钟后访问 `https://<你的用户名>.github.io/<仓库名>/`，在配置台填穿透地址进入游戏。
+推完 Pages 会自动重建（1 分钟内生效），配置站打开后填内网穿透地址 → 测试连接 → 进游戏。
 
-> 说明：GitHub Pages 只能托管静态页，**游戏本体必须在你的电脑上运行**（Node 或 Java 均可），配置台只负责把玩家引导到你的穿透地址。
+> 说明：仓库原为私有，私有仓库开 Pages 需付费计划，故已按部署需要**设为公开**（内容仅为游戏代码，随时可在
+> 仓库 Settings → General → Danger Zone 改回 Private，改回后 Pages 会停止）。
+> 游戏本体（Node/Java 服务器）始终跑在你的电脑上，Pages 只负责公网入口页。
 
 ## 七、测试
 
