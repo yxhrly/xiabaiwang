@@ -23,3 +23,4 @@ npm-debug.log*
 # 隧道工具与日志
 tools/cloudflared.exe
 tunnel*.log
+tunnel*.log.*
