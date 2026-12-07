@@ -100,38 +100,46 @@ tools\wordpack\build\Release\wordpack.exe wordpacks\default.txt -o wordpacks\wor
 > 本机当前**未安装 C++ 工具链**，所以仓库里已放好预生成的 `wordpacks/words.json`；C++ 源码可先在装了 VS / MinGW / CMake 的机器上编译。
 > 注意：Windows 下该工具使用窄字符文件路径，**输入/输出请用相对路径或纯英文路径**（脚本已自动转成工程内相对路径，正常用法不受影响）。
 
-## 五、内网穿透（让朋友从公网加入）
+## 五、公网访问（自有域名 + Cloudflare 隧道）
 
-先在本机跑起服务器（第二步），再任选一种：
-
-### 一键脚本（推荐，自动选可用方案）
+**正式地址（已上线）：<https://xiabaiwang.dpdns.org>** —— Cloudflare Named Tunnel 直连本机 8080，自动 HTTPS、地址永久不变。
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/tunnel.ps1
+# 日常启动就两步：
+node server.js                                             # 1) 游戏服务器
+powershell -ExecutionPolicy Bypass -File scripts/run-tunnel.ps1   # 2) 正式隧道（读 .secrets 的运行 token）
 ```
 
-按可用性自动降级：优先 **cloudflared**（无密码页，脚本会自动从 GitHub/镜像下载到 `tools/cloudflared.exe`），拿不到就切 **localtunnel**（npx 免安装）。输出里的 `https://...` 直接发给朋友。
+> 隧道首次配置见第六节（`scripts/cloudflare-deploy.js` 一次性完成建隧道+DNS+Pages 绑定）；
+> `scripts/tunnel.ps1` 的快速隧道降级为**应急备用**（域名隧道挂了时临时顶一下，地址会变）。
 
-### 手动方案
+### 应急/备用方案
 
 | 方案 | 命令 | 说明 |
 | --- | --- | --- |
-| **localtunnel**（本机实测可用） | `$env:npm_config_cache="$PWD\.npm-cache"; npx --yes localtunnel --port 8080` | 输出 `https://xxx.loca.lt`；**首次访问会要密码 = 访客自己的公网 IP**（百度搜「我的IP」），输一次后有 cookie |
-| **Cloudflare 快速隧道** | `node scripts/download-cloudflared.js` 后 `tools\cloudflared.exe tunnel --url http://localhost:8080` | 输出 `https://xxx.trycloudflare.com`，无密码页（GitHub 直连不稳时脚本自动走镜像） |
-| **ngrok** | `ngrok http 8080` | 需注册拿 authtoken，免费版地址每次重启会变 |
-| **frp / 花生壳** | 需自备公网服务器或国内穿透服务 | 地址固定，适合长期开黑 |
+| **Cloudflare 快速隧道** | `powershell -ExecutionPolicy Bypass -File scripts/tunnel.ps1` | 自动选 cloudflared/localtunnel，输出临时 `https://xxx` 地址 |
+| **localtunnel** | `$env:npm_config_cache="$PWD\.npm-cache"; npx --yes localtunnel --port 8080` | `https://xxx.loca.lt`；首次访问要输访客自己公网 IP 当密码 |
+| **ngrok / frp / 花生壳** | 各自客户端映射 8080 | 视需要选用 |
 
 注意：
 - Windows 防火墙需放行 8080 端口（首次启动弹窗选「允许」；Node 与 Java 都一样）。
 - 局域网同 WiFi 玩不需要穿透，直接用 `http://<平板局域网IP>:8080`（如 `http://192.168.1.5:8080`）。
-- 免费隧道的网址**重启后会变**，重新跑一次脚本拿新地址即可。
 
-## 六、GitHub 部署（已完成）
+## 六、GitHub + Cloudflare 部署（已完成）
 
 | 资产 | 地址 |
 | --- | --- |
-| **源码仓库** | https://github.com/yxhrly/xiabaiwang （main 分支） |
-| **GitHub Pages 配置入口站** | https://yxhrly.github.io/xiabaiwang/ |
+| **游戏（自有域名，正式）** | https://xiabaiwang.dpdns.org |
+| **配置入口站（自有域名）** | https://www.xiabaiwang.dpdns.org |
+| 源码仓库 | https://github.com/yxhrly/xiabaiwang （main 分支） |
+| 备用 Pages 地址 | https://yxhrly.github.io/xiabaiwang/ |
+
+### Cloudflare 部署组件（幂等，可重跑）
+
+- `scripts/cloudflare-deploy.js`：用 API Token 一次完成 建 Named Tunnel → 配 ingress → 写 DNS → 绑 Pages 域名
+- `scripts/run-tunnel.ps1`：日常启动正式隧道（token 读自 `.secrets/tunnel-token.txt`，不进命令行、不进 git）
+- 凭据都在 `E:\办公\AI产物\.secrets\`（仓库之外）：`cloudflare-token.txt`（权限：帐户/Cloudflare Tunnel/编辑 + 区域/DNS/编辑）、`tunnel-token.txt`（脚本生成）、`github-token.txt`
+- 仓库根 `CNAME` 文件 = Pages 自定义域名（GitHub Token 对 Pages 子资源无写权限，故走 git 推送生效）
 
 日常更新就是标准 git 流程（远端已配好）：
 
