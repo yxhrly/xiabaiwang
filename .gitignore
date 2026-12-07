@@ -24,3 +24,4 @@ npm-debug.log*
 tools/cloudflared.exe
 tunnel*.log
 tunnel*.log.*
+login-url.log
