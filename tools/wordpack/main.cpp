@@ -112,8 +112,8 @@ bool load(const std::string& path, std::vector<Word>& words, std::vector<std::st
             errors.push_back("line " + std::to_string(lineNo) + ": word too long (>24 bytes) -> " + word.w);
             continue;
         }
-        if (word.m.size() > 300) {
-            errors.push_back("line " + std::to_string(lineNo) + ": meaning too long (>300 bytes)");
+        if (word.m.size() > 900) {
+            errors.push_back("line " + std::to_string(lineNo) + ": meaning too long (>900 bytes)");
             continue;
         }
         if (!seen.insert(word.w).second) {

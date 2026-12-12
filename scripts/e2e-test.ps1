@@ -64,7 +64,7 @@ Assert ($r.ok -and $r.state.settings.totalRounds -eq 2) "settings saved (rounds=
 $r = Act $code $hostTok "start"
 Assert ($r.state.phase -eq "read") "phase=read"
 $hostState = $r.state
-Assert ($hostState.word.w -and $hostState.word.m) "host sees word + meaning: $($hostState.word.w)"
+Assert ($hostState.word.w -and -not $hostState.word.m) "host sees word but NOT meaning (public display board)"
 
 # 局内词语不重复：连续换题 13 次（共抽 14 词），牌库制保证全部不同
 $seenWords = New-Object System.Collections.Generic.HashSet[string]
@@ -86,11 +86,38 @@ $chief = $players | Where-Object { $_.role -eq "chief" }
 $honest = $players | Where-Object { $_.role -eq "honest" }
 $bluffer = $players | Where-Object { $_.role -eq "bluffer" }
 Assert (@($chief).Count -eq 1 -and @($honest).Count -eq 1 -and @($bluffer).Count -eq 1) "exactly 1 chief / 1 honest / rest bluffer"
-Assert ($hostState.chiefId -eq $chief.id -and $hostState.honestId -eq $honest.id) "host knows roles"
-Assert ($honest.me.meaning -eq $hostState.word.m) "honest sees meaning"
+Assert ($hostState.chiefId -eq $chief.id -and $null -eq $hostState.honestId) "host knows public chiefId only; honestId hidden"
+Assert ($honest.me.meaning -and $honest.me.meaning.Length -ge 140) "honest sees full meaning ($($honest.me.meaning.Length) chars)"
+Assert (-not ($hostState.players | Where-Object { $_.role })) "host sees NO role tags before reveal"
 Assert (-not $chief.me.meaning -and -not $bluffer.me.meaning) "chief & bluffer do NOT see meaning"
 $lateGone = try { Post "/api/join" @{ roomCode = $code; name = "再晚点" }; 0 } catch { $_.Exception.Response.StatusCode.value__ }
 Assert ($lateGone -eq 409) "join after start rejected (409)"
+
+Write-Host "== 3.5 线下接口 + 离线自动重抽 ==" -ForegroundColor Cyan
+$od = Invoke-RestMethod "$Base/api/offline-draw?players=5"
+Assert ($od.ok -and $od.players -eq 5 -and $od.word.m.Length -ge 145) "offline-draw: 5 players, meaning $($od.word.m.Length) chars"
+Assert ($od.chiefId -ge 1 -and $od.honestId -ge 1 -and $od.chiefId -ne $od.honestId) "offline-draw assigns distinct chief/honest"
+
+# 期间只让大聪明断线（其他两人持续心跳）8 秒 → 应触发身份重抽
+$oldChief = [int]$hostState.chiefId
+$others = @($players | Where-Object { $_.id -ne $oldChief } | ForEach-Object { $_.tok })
+for ($i = 0; $i -lt 8; $i++) {
+    Start-Sleep -Seconds 1
+    foreach ($t in $others) { GetState $code $t | Out-Null }
+}
+$hs2 = (GetState $code $hostTok).state
+Assert ($hs2.notice -and $hs2.notice -match "离线") "notice banner shown: $($hs2.notice)"
+Assert ([int]$hs2.chiefId -ne $oldChief) "chief reassigned after offline (old=$oldChief new=$($hs2.chiefId))"
+# 身份已重抽：重建角色映射，后续小节按新角色继续
+$players = @()
+foreach ($n in @("阿强", "小美", "老李")) {
+    $st = (GetState $code $tokens[$n]).state
+    $players += [pscustomobject]@{ name = $n; id = [int]$st.me.id; role = $st.me.role; tok = $tokens[$n]; me = $st.me }
+}
+$chief = $players | Where-Object { $_.role -eq "chief" }
+$honest = $players | Where-Object { $_.role -eq "honest" }
+$bluffer = $players | Where-Object { $_.role -eq "bluffer" }
+Assert (@($chief).Count -eq 1 -and @($honest).Count -eq 1 -and @($bluffer).Count -eq 1) "roles rebuilt after reassign"
 
 Write-Host "== 4. 看词阶段（全部就绪） ==" -ForegroundColor Cyan
 foreach ($p in $players) { $r = Act $code $p.tok "ready"; Assert ($r.ok) "$($p.name) ready" }
