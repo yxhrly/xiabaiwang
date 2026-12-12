@@ -50,7 +50,7 @@ function renderOffline(err) {
       const note = myRole === "chief"
         ? '<div class="secret-note">你的任务：听完所有人的解释，指认出老实人；可出一次黄牌「净他喵扯淡」。</div>'
         : myRole === "honest"
-          ? `<div class="meaning">词义：${esc(d.word.m)}</div><div class="secret-note">全场只有你知道真实词义，稍后照实解释。</div>`
+          ? '<div class="secret-note">🔑 你是老实人：<b>真实词义在下一环节限时15秒阅读</b>，现在先记住词，别让别人看到你的屏幕。</div>'
           : '<div class="secret-note">词义保密——稍后现场编一个解释，装得越像真的越好！</div>';
       body = `
         <div class="card word-card fade">
@@ -61,19 +61,22 @@ function renderOffline(err) {
           <div class="btn-row"><button class="btn btn-primary big" id="onNext">看好了，给下一位</button></div>
         </div>`;
     }
-  } else {
+  } else if (o.step === "read") {
     const d = o.data;
     body = `
       <div class="card center fade">
-        <h3>看解释（老实人阅读环节）</h3>
-        <div class="muted small" style="margin-bottom:14px">其他玩家回避屏幕，老实人点开解释阅读。</div>
+        <h3>看解释（老实人阅读 · 15 秒限时）</h3>
+        <div class="muted small" style="margin-bottom:14px">其他人回避屏幕；点「显示解释」<b>计时自动开始</b>，老实人在倒计时内读完词义。</div>
         <div class="word" style="${wordFont(d.word.w.length)}">${esc(d.word.w)}</div>
         <div class="pinyin">${d.word.p ? "【" + esc(d.word.p) + "】" : ""}</div>
         <div class="btn-row">
-          <button class="btn ${o.exposed ? "ghost" : "btn-primary"} big" id="onExpose">${o.exposed ? "收起解释" : "显示解释"}</button>
-          <button class="btn ghost" id="onRestartDraw">重新抽身份</button>
+          <button class="btn ${o.exposed ? "ghost" : "btn-primary"} big" id="onExpose">${o.exposed ? "收起解释（暂停计时）" : "显示解释并开始计时 ⏱"}</button>
         </div>
         ${o.exposed ? `<div class="meaning" style="max-width:660px;text-align:left;line-height:1.9">${esc(d.word.m)}</div>` : ""}
+        <div class="btn-row">
+          <button class="btn btn-primary" id="onDiscuss" ${o.exposed ? "" : "disabled"}>看完了，进入自由讨论 👉</button>
+          <button class="btn ghost" id="onRestartDraw">重新抽身份</button>
+        </div>
       </div>
       <div class="card center fade">
         <h3>计时</h3>
@@ -81,7 +84,34 @@ function renderOffline(err) {
         <div class="progress" style="max-width:420px;margin:0 auto 16px"><i id="timerBar" style="width:${(o.timerLeft / o.timerTotal) * 100}%"></i></div>
         <div class="field" style="max-width:220px;margin:0 auto"><label>秒数（默认 15）</label><input type="number" id="timerSet" min="1" max="300" value="${o.timerTotal}"></div>
         <div class="btn-row">
-          <button class="btn btn-primary big" id="onTimer">${o.timerRunning ? "暂停" : "开始 15 秒"}</button>
+          <button class="btn btn-primary big" id="onTimer">${o.timerRunning ? "暂停" : "开始计时"}</button>
+          <button class="btn ghost" id="onTimerReset">重置</button>
+        </div>
+      </div>`;
+  } else if (o.step === "discuss") {
+    const d = o.data;
+    body = `
+      <div class="card center fade">
+        <h3>自由讨论阶段</h3>
+        <div class="muted small" style="margin-bottom:14px">线下口头讨论：老实人照词义说，其他人现场瞎掰；计时可随时重开，用于限时发言。</div>
+        <div class="word" style="${wordFont(d.word.w.length)}">${esc(d.word.w)}</div>
+        <div class="pinyin">${d.word.p ? "【" + esc(d.word.p) + "】" : ""}</div>
+        <div class="btn-row">
+          <button class="btn ${o.exposed ? "ghost" : "btn-primary"}" id="onExpose">${o.exposed ? "收起词义" : "再看一眼词义 👁"}</button>
+        </div>
+        ${o.exposed ? `<div class="meaning" style="max-width:660px;text-align:left;line-height:1.9">${esc(d.word.m)}</div>` : ""}
+        <div class="btn-row">
+          <button class="btn btn-primary" id="onRestartDraw">再来一轮（重新抽身份）</button>
+          <button class="btn ghost" id="onBackSetup">结束（回到设置）</button>
+        </div>
+      </div>
+      <div class="card center fade">
+        <h3>发言计时（可选）</h3>
+        <div class="logo" id="timerNum" style="font-size:clamp(56px,14vw,120px)">${o.timerLeft}</div>
+        <div class="progress" style="max-width:420px;margin:0 auto 16px"><i id="timerBar" style="width:${(o.timerLeft / o.timerTotal) * 100}%"></i></div>
+        <div class="field" style="max-width:220px;margin:0 auto"><label>秒数</label><input type="number" id="timerSet" min="1" max="300" value="${o.timerTotal}"></div>
+        <div class="btn-row">
+          <button class="btn btn-primary big" id="onTimer">${o.timerRunning ? "暂停" : "开始计时"}</button>
           <button class="btn ghost" id="onTimerReset">重置</button>
         </div>
       </div>`;
@@ -149,7 +179,29 @@ function bindOffline() {
     OFFLINE.cardOpen = false;
     renderOffline();
   });
-  on("onExpose", () => { OFFLINE.exposed = !OFFLINE.exposed; renderOffline(); });
+  on("onExpose", () => {
+    OFFLINE.exposed = !OFFLINE.exposed;
+    if (OFFLINE.exposed) {
+      // 显示词义即自动开始倒计时（修复：词义先出、计时后开的问题）
+      stopOfflineTimer();
+      OFFLINE.timerLeft = OFFLINE.timerTotal;
+      renderOffline();
+      startOfflineTimer();
+      return;
+    }
+    stopOfflineTimer(); // 收起词义即暂停
+    renderOffline();
+  });
+  on("onDiscuss", () => {
+    OFFLINE.step = "discuss";
+    renderOffline();
+  });
+  on("onBackSetup", () => {
+    stopOfflineTimer();
+    OFFLINE.step = "setup";
+    OFFLINE.exposed = false;
+    renderOffline();
+  });
   on("onRestartDraw", () => { stopOfflineTimer(); OFFLINE.step = "setup"; renderOffline(); });
   on("onTimer", () => {
     if (OFFLINE.timerRunning) {

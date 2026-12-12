@@ -273,6 +273,25 @@
   .test-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .test-status .pill { margin-left: 0; }
   .pill.hot { background: rgba(255,209,102,.18); color: var(--gold); font-weight: 700; }
+
+  /* ---- 演示模式整屏录屏布局 ---- */
+  .demo-page { display: flex; flex-direction: column; height: 100vh; padding: 8px 10px; box-sizing: border-box; overflow: hidden; }
+  .demo-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; }
+  .demo-logo { font-size: clamp(22px, 3vw, 34px); font-weight: 900; letter-spacing: 4px; background: linear-gradient(92deg, var(--accent), var(--accent2), var(--gold)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .demo-slogan { color: var(--muted); font-size: 15px; font-weight: 700; }
+  .demo-domain { color: var(--gold); font-weight: 800; font-size: 14px; letter-spacing: 1px; }
+  .demo-bar .btn { padding: 8px 18px; font-size: 14px; }
+  .demo-status { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+  .demo-log { font-size: 12px; color: #9fe6c0; background: rgba(0,0,0,.3); border-radius: 8px; padding: 5px 12px; margin-bottom: 6px; max-height: 42px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-family: Consolas, monospace; }
+  .demo-page .test-grid.rec { flex: 1; min-height: 0; display: flex; gap: 8px; }
+  .demo-page .rec .test-frame { height: auto !important; min-height: 0; flex: 1; }
+  .demo-page .rec .test-frame.host { flex: 0 0 46%; }
+  .demo-page .rec .players-grid { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 899px) {
+    .demo-page .test-grid.rec { flex-direction: column; }
+    .demo-page .rec .test-frame.host { flex: 0 0 42%; }
+    .demo-page .rec .players-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(0, 1fr)); }
+  }
 </style>
 </head>
 <body>
@@ -290,6 +309,7 @@ let draft = "";
 let lastJSON = "";
 let busy = false;
 let pendingRender = false; // 输入保护：输入框聚焦期间挂起重绘
+let cdTimer = null;        // 线下协同同步倒计时刷新句柄
 let pendingErr = null;
 let pollTimer = null;
 
@@ -646,6 +666,28 @@ function playerView(err) {
           <div class="btn-row"><button class="btn btn-primary big" id="explainBtn">掰好了</button></div>
         </div>`;
     }
+  } else if (s.phase === "meaning") {
+    body = `
+      <div class="card word-card fade">
+        <div class="word" style="${wordFont((s.word || { w: "" }).w.length)}">${esc(s.word ? s.word.w : "")}</div>
+        <div class="pinyin">${s.word && s.word.p ? "【" + esc(s.word.p) + "】" : ""}</div>
+        <div class="meaning">真实词义：${esc(s.word && s.word.m ? s.word.m : "（同步中…）")}</div>
+      </div>
+      <div class="card center fade">
+        <div class="phase-title">📖 全员看词义</div>
+        <div class="phase-sub">老实人照词义准备发言；主持人开始 15 秒倒计时，读完进入自由讨论。</div>
+        ${countdownHTML()}
+      </div>
+      ${waitingHTML("等待主持人进入自由讨论…")}`;
+  } else if (s.phase === "discuss") {
+    body = `
+      <div class="card word-card fade">
+        <div class="word" style="${wordFont((s.word || { w: "" }).w.length)}">${esc(s.word ? s.word.w : "")}</div>
+        <div class="pinyin">${s.word && s.word.p ? "【" + esc(s.word.p) + "】" : ""}</div>
+        <div class="meaning">真实词义：${esc(s.word && s.word.m ? s.word.m : "（同步中…）")}</div>
+        ${countdownHTML()}
+      </div>
+      ${waitingHTML("自由讨论进行中，等待主持人开下一轮…")}`;
   } else if (s.phase === "accuse") {
     const iAmChief = me.role === "chief";
     body = `
@@ -720,6 +762,10 @@ function hostView(err) {
           <input type="checkbox" id="setWarn" ${st.warnEnabled ? "checked" : ""}>
           <label for="setWarn">启用黄牌「净他喵扯淡」（打中瞎掰人 -1/+1，冤枉老实人 大聪明 -3）</label>
         </div>
+        <div class="check-row">
+          <input type="checkbox" id="setOffline" ${st.offlineMode ? "checked" : ""}>
+          <label for="setOffline">线下协同模式：看词 → 全员看词义（15秒同步计时）→ 自由讨论，全程不打字</label>
+        </div>
         <div class="btn-row"><button class="btn ghost" id="saveSetBtn">保存设置</button></div>
       </div>
       <div class="card center fade">
@@ -762,6 +808,32 @@ function hostView(err) {
               </div>`).join("")}
           </div>` : ""}
         ${s.pending ? `<div class="btn-row"><button class="btn ghost" id="forceBtn">跳过等待（${s.pending} 人未完成）</button></div>` : ""}
+      </div>`;
+  } else if (s.phase === "meaning") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">📖 全员看词义（线下协同）</div>
+        <div class="phase-sub">老实人照词义准备发言；点「开始15秒」全员同步倒计时，读完点「进入自由讨论」。</div>
+        ${hostWordStrip()}
+        ${countdownHTML()}
+        <div class="btn-row">
+          <button class="btn btn-primary" id="timer15Btn">⏱ 开始15秒</button>
+          <button class="btn ghost" id="timer30Btn">30秒</button>
+          <button class="btn ghost" id="forceBtn">看完了，进入自由讨论 👉</button>
+        </div>
+      </div>`;
+  } else if (s.phase === "discuss") {
+    body = `
+      <div class="card fade">
+        <div class="phase-title">💬 自由讨论（线下协同）</div>
+        <div class="phase-sub">线下口头讨论：老实人照词义说，其他人现场瞎掰；可随时开计时限制发言时长。</div>
+        ${hostWordStrip()}
+        ${countdownHTML()}
+        <div class="btn-row">
+          <button class="btn btn-primary" id="timer15Btn">⏱ 计时15秒</button>
+          <button class="btn ghost" id="timer30Btn">30秒</button>
+          <button class="btn ghost" id="forceBtn">再来一轮（换词重抽身份）👉</button>
+        </div>
       </div>`;
   } else if (s.phase === "accuse") {
     const chief = s.players.find((p) => p.id === s.chiefId);
@@ -869,6 +941,11 @@ function landingView(err) {
     </div>`;
 }
 
+function countdownHTML() {
+  if (!state || !state.timerEndsAt) return "";
+  return `<div class="meaning" style="text-align:center;font-size:20px">⏱ 剩余 <b id="cdNum" style="font-size:30px">…</b> 秒</div>`;
+}
+
 function render(err) {
   // 输入保护：输入框聚焦时不重建 DOM（否则中文输入组字、光标都会被打断）
   const ae = document.activeElement;
@@ -889,6 +966,16 @@ function render(err) {
   }
   app.innerHTML = html;
   bind(err);
+  // 同步倒计时（线下协同 timerEndsAt）：每次渲染后重建刷新器
+  if (cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+  if (state && state.timerEndsAt) {
+    const tick = () => {
+      const el = document.getElementById("cdNum");
+      if (el) el.textContent = Math.max(0, Math.ceil((state.timerEndsAt - Date.now()) / 1000));
+    };
+    tick();
+    cdTimer = setInterval(tick, 500);
+  }
 }
 
 function bind(err) {
@@ -977,8 +1064,12 @@ function bind(err) {
       scoreWrong: Number(document.getElementById("setWrong").value) || 0,
       chiefMode: document.getElementById("setMode").value,
       warnEnabled: document.getElementById("setWarn").checked,
+      offlineMode: !!document.getElementById("setOffline").checked,
     });
   });
+
+  on("timer15Btn", () => act("timer", { seconds: 15 }));
+  on("timer30Btn", () => act("timer", { seconds: 30 }));
 
   on("explainBtn", () => {
     const input = document.getElementById("explainInput");
@@ -1160,19 +1251,20 @@ function buildTestFrames() {
   const grid = document.getElementById("testGrid");
   if (!grid) return;
   const src = (token) => `/?room=${encodeURIComponent(TEST.roomCode)}&token=${encodeURIComponent(token)}`;
-  let html = `
+  const hostHtml = `
     <div class="test-frame host">
-      <div class="frame-label"><span>🧠 主设备（平板游戏桌 · 记分 / 指定大聪明）</span><span>房间 ${esc(TEST.roomCode)}</span></div>
+      <div class="frame-label"><span>🧠 主设备（记分 / 指定大聪明）</span><span>${esc(TEST.roomCode)}</span></div>
       <iframe src="${src(TEST.hostToken)}"></iframe>
     </div>`;
-  TEST.players.forEach((p, i) => {
-    html += `
+  const playerHtml = TEST.players.map((p, i) => `
     <div class="test-frame">
       <div class="frame-label"><span>${i + 1} 号 · ${esc(p.name)}</span></div>
       <iframe src="${src(p.token)}"></iframe>
-    </div>`;
-  });
-  grid.innerHTML = html;
+    </div>`).join("");
+  // 演示模式：左主桌 + 右 3×2 玩家（整屏录屏布局）
+  grid.innerHTML = TEST.demo
+    ? hostHtml + `<div class="players-grid">${playerHtml}</div>`
+    : hostHtml + playerHtml;
 }
 
 async function startTest() {

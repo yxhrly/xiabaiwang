@@ -118,7 +118,7 @@ function createRoom() {
     hostToken: genToken(),
     phase: "lobby",
     roundIdx: 0,
-    settings: { totalRounds: 5, scoreRight: 2, scoreWrong: 2, warnEnabled: true, chiefMode: "random" },
+    settings: { totalRounds: 5, scoreRight: 2, scoreWrong: 2, warnEnabled: true, chiefMode: "random", offlineMode: false },
     players: [],
     word: null,
     deck: [],          // 本局词牌库（洗过的下标），抽完自动回洗
@@ -128,6 +128,7 @@ function createRoom() {
     accusedId: null,
     warnTargetId: null,
     warnUsed: false,
+    timerEndsAt: 0,     // 多设备线下模式的同步倒计时（epoch ms，0=未设置）
     chiefCursor: 0,
     updatedAt: now(),
     hostLastSeen: now(),
@@ -201,10 +202,10 @@ function checkOffline(room) {
   return true;
 }
 
-/** read 全就绪 -> explain；explain 全交卷 -> accuse。 */
+/** read 全就绪 -> explain（线下协同模式 -> meaning）；explain 全交卷 -> accuse。 */
 function advanceIfReady(room) {
   if (room.phase === "read" && allReady(room)) {
-    room.phase = "explain";
+    room.phase = room.settings.offlineMode ? "meaning" : "explain";
     room.notice = null;
     touch(room);
     return true;
@@ -233,6 +234,7 @@ function nextWord(room) {
 function startRound(room) {
   room.word = nextWord(room);
   room.notice = null;
+  room.timerEndsAt = 0;
   const n = room.players.length;
 
   let chiefIdx;
@@ -261,8 +263,19 @@ function startRound(room) {
   touch(room);
 }
 
-/** 主设备强制推进（read / explain 阶段）。 */
+/** 主设备强制推进：线下协同阶段（meaning->discuss->下一轮）与 read/explain 补全。 */
 function forceAdvance(room) {
+  if (room.phase === "meaning") {
+    room.phase = "discuss";
+    room.notice = null;
+    touch(room);
+    return true;
+  }
+  if (room.phase === "discuss") {
+    room.roundIdx++;
+    startRound(room);
+    return true;
+  }
   if (room.phase === "read") {
     room.players.forEach((p) => { p.ready = true; });
   } else if (room.phase === "explain") {
@@ -427,7 +440,9 @@ function buildState(room, role, playerId) {
   };
 
   if (room.phase !== "lobby" && room.phase !== "final" && room.word) {
-    state.word = wordObj(room, false); // 游戏桌是公开大屏：不下发真实词义
+    // 游戏桌公开大屏不下发词义；线下协同的 meaning/discuss 阶段全员可见
+    state.word = wordObj(room, room.phase === "meaning" || room.phase === "discuss");
+    if (room.timerEndsAt) state.timerEndsAt = room.timerEndsAt;
   }
   if (room.notice) state.notice = room.notice; // 离线重抽等系统提示（全员可见）
 
@@ -520,6 +535,7 @@ function hostAction(room, type, data) {
       s.scoreWrong = clamp(num(data, "scoreWrong", s.scoreWrong), 0, 20);
       s.warnEnabled = bool(data, "warnEnabled", s.warnEnabled);
       s.chiefMode = String(data && data.chiefMode) === "rotate" ? "rotate" : "random";
+      s.offlineMode = !!data.offlineMode;
       touch(room);
       return null;
     }
@@ -539,6 +555,18 @@ function hostAction(room, type, data) {
     }
     case "force": {
       if (!forceAdvance(room)) return "当前阶段无需推进";
+      return null;
+    }
+    case "timer": {
+      if (room.phase !== "meaning" && room.phase !== "discuss") return "只有看词义/讨论阶段可以计时";
+      const sec = Math.max(1, Math.min(600, Math.floor(Number(data && data.seconds) || 15)));
+      room.timerEndsAt = Date.now() + sec * 1000;
+      touch(room);
+      return null;
+    }
+    case "timerStop": {
+      room.timerEndsAt = 0;
+      touch(room);
       return null;
     }
     case "next": {

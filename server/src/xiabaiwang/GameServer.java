@@ -398,6 +398,7 @@ public final class GameServer {
                 s.warnEnabled = Json.boolOf(data, "warnEnabled", s.warnEnabled);
                 String mode = Json.str(data, "chiefMode", s.chiefMode);
                 s.chiefMode = "rotate".equals(mode) ? "rotate" : "random";
+                s.offlineMode = Json.boolOf(data, "offlineMode", s.offlineMode);
                 room.touch();
                 return null;
             }
@@ -416,6 +417,18 @@ public final class GameServer {
             }
             case "force": {
                 if (!room.forceAdvance()) return "当前阶段无需推进";
+                return null;
+            }
+            case "timer": {
+                if (!"meaning".equals(room.phase) && !"discuss".equals(room.phase)) return "只有看词义/讨论阶段可以计时";
+                int sec = clamp(Json.intOf(data, "seconds", 15), 1, 600);
+                room.timerEndsAt = System.currentTimeMillis() + sec * 1000L;
+                room.touch();
+                return null;
+            }
+            case "timerStop": {
+                room.timerEndsAt = 0;
+                room.touch();
                 return null;
             }
             case "next": {

@@ -7,24 +7,20 @@ const DEMO_NAMES = ["阿强", "小美", "老李", "小帅", "莉莉", "大壮"];
 function renderDemoConsole(err) {
   const app = document.getElementById("app");
   app.innerHTML = `
-    <div class="wrap wide fade">
-      <div class="hero" style="margin-bottom:10px">
-        <div class="logo" style="font-size:clamp(40px,9vw,72px)">瞎掰王</div>
-        <div class="tagline" style="font-size:18px">一个词 · 一句谎 · 谁是老实人？</div>
-        <div class="tagline" style="margin-top:6px">3~9 人派对游戏 · 撒谎与识谎的对决 · <b style="color:var(--gold)">xiabaiwang.dpdns.org</b></div>
-      </div>
+    <div class="demo-page fade">
       ${err ? errHTML(err) : ""}
-      <div class="card">
-        <div class="test-status" id="testStatus"><span class="pill">演示准备中…</span></div>
-        <div class="btn-row" style="margin-top:0;justify-content:flex-start">
-          <button class="btn danger" id="demoStopBtn">⏹ 停止演示</button>
-          <a class="btn ghost" href="/" style="text-decoration:none">退出</a>
-        </div>
-        <div class="test-log" id="testLog">🎬 演示模式：六名玩家全自动对局，每局 3 轮，结束后自动开下一局——直接录屏即可发布。</div>
+      <div class="demo-bar">
+        <span class="demo-logo">瞎掰王</span>
+        <span class="demo-slogan">一个词 · 一句谎 · 谁是老实人？</span>
+        <span class="demo-domain">xiabaiwang.dpdns.org</span>
+        <span style="flex:1"></span>
+        <button class="btn danger" id="demoStopBtn">⏹ 停止演示</button>
+        <a class="btn ghost" href="/" style="text-decoration:none">退出</a>
       </div>
-      <div class="test-grid" id="testGrid"></div>
+      <div class="demo-status" id="testStatus"><span class="pill">演示准备中…</span></div>
+      <div class="demo-log" id="testLog">🎬 演示模式：六名玩家全自动对局，每局 3 轮，结束后自动开下一局——整屏已按录屏布局排版。</div>
+      <div class="test-grid rec" id="testGrid"></div>
     </div>`;
-  window.scrollTo(0, 0);
   const stop = document.getElementById("demoStopBtn");
   if (stop) stop.addEventListener("click", () => {
     TEST.running = false;

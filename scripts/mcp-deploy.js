@@ -122,7 +122,7 @@ async function main() {
   const ping = await fetch("https://xiabaiwang.dpdns.org/api/ping", { signal: AbortSignal.timeout(20000) });
   const pj = await ping.json();
   console.log("domain ping:", ping.status, JSON.stringify(pj));
-  if (!pj.ok || pj.words !== 200) throw new Error("verify failed");
+  if (!pj.ok || pj.words !== 100) throw new Error("verify failed: words=" + pj.words);
   console.log("DEPLOY DONE: words=" + pj.words);
 }
 

@@ -57,6 +57,7 @@ public final class Room {
         public int scoreWrong = 2;
         public boolean warnEnabled = true;
         public String chiefMode = "random"; // random | rotate
+        public boolean offlineMode = false; // 线下协同：看词义/讨论阶段，不打字
     }
 
     public final String code;
@@ -67,6 +68,7 @@ public final class Room {
 
     public String phase = "lobby";
     public String notice; // offline-reassign banner
+    public long timerEndsAt = 0; // 线下协同同步倒计时（epoch ms，0=未设置）
     public int roundIdx = 0;
     public final Settings settings = new Settings();
     public final List<Player> players = new ArrayList<>();
@@ -138,6 +140,7 @@ public final class Room {
     public void startRound() {
         word = nextWord();
         notice = null;
+        timerEndsAt = 0;
         int n = players.size();
 
         int chiefIdx;
@@ -243,10 +246,10 @@ public final class Room {
         return advanceIfReady();
     }
 
-    /** read 阶段：全部就绪 -> explain。 */
+    /** read 阶段：全部就绪 -> explain（线下协同 -> meaning）。 */
     private boolean advanceIfReady() {
         if ("read".equals(phase) && allReady()) {
-            phase = "explain";
+            phase = settings.offlineMode ? "meaning" : "explain";
             notice = null;
             touch();
             return true;
@@ -260,8 +263,19 @@ public final class Room {
         return false;
     }
 
-    /** 主设备强制推进（read / explain 阶段）。 */
+    /** 主设备强制推进：线下协同阶段（meaning->discuss->下一轮）与 read/explain 补全。 */
     public boolean forceAdvance() {
+        if ("meaning".equals(phase)) {
+            phase = "discuss";
+            notice = null;
+            touch();
+            return true;
+        }
+        if ("discuss".equals(phase)) {
+            roundIdx++;
+            startRound();
+            return true;
+        }
         if ("read".equals(phase)) {
             players.forEach(p -> p.ready = true);
         } else if ("explain".equals(phase)) {
@@ -467,11 +481,13 @@ public final class Room {
 
         if (!"lobby".equals(phase) && !"final".equals(phase) && word != null) {
             Map<String, Object> wobj = wordObj();
+            if ("meaning".equals(phase) || "discuss".equals(phase)) wobj.put("m", word.m);
             s.put("word", wobj); // public display never gets the real meaning (reveal carries it)
         }
         // chief identity is public; honest only revealed at reveal/final
         s.put("chiefId", chiefId);
         if (notice != null) s.put("notice", notice);
+        if (timerEndsAt > 0) s.put("timerEndsAt", timerEndsAt);
         s.put("accusedId", accusedId);
         s.put("warnUsed", warnUsed);
         s.put("warnEnabled", settings.warnEnabled);

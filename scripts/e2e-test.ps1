@@ -200,5 +200,28 @@ $gone = try { GetState $code $hostTok; 0 } catch { $_.Exception.Response.StatusC
 Assert ($gone -eq 404) "state after close -> 404"
 
 Write-Host ""
-if ($script:failed -eq 0) { Write-Host "ALL TESTS PASSED" -ForegroundColor Green; exit 0 }
+if ($script:failed -eq 0) { Write-Host "== 10. 线下协同模式（看词义 15 秒 / 讨论 / 下一轮） ==" -ForegroundColor Cyan
+$r0 = Post "/api/create" @{}
+$code2 = $r0.roomCode; $host2 = $r0.hostToken
+$tok2 = @{}
+foreach ($n in @("甲", "乙", "丙")) { $j = Post "/api/join" @{ roomCode = $code2; name = $n }; $tok2[$n] = $j.token }
+$null = Act $code2 $host2 "settings" @{ offlineMode = $true }
+$r2 = Act $code2 $host2 "start"
+Assert ($r2.state.phase -eq "read") "offline: phase=read"
+foreach ($n in @("甲", "乙", "丙")) { $null = Act $code2 $tok2[$n] "ready" }
+$st2 = (GetState $code2 $host2).state
+Assert ($st2.phase -eq "meaning") "offline: read -> meaning after all ready (got $($st2.phase))"
+Assert ($st2.word.m -and $st2.word.m.Length -ge 145) "offline: everyone sees meaning ($($st2.word.m.Length) chars)"
+$null = Act $code2 $host2 "timer" @{ seconds = 15 }
+$st2 = (GetState $code2 $host2).state
+Assert ($st2.timerEndsAt -gt [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()) "offline: sync timer set (timerEndsAt=$($st2.timerEndsAt))"
+$null = Act $code2 $host2 "force"
+$st2 = (GetState $code2 $host2).state
+Assert ($st2.phase -eq "discuss") "offline: meaning -> discuss (got $($st2.phase))"
+$null = Act $code2 $host2 "force"
+$st2 = (GetState $code2 $host2).state
+Assert ($st2.phase -eq "read" -and [int]$st2.roundIdx -eq 1) "offline: discuss -> next round (phase=$($st2.phase) round=$($st2.roundIdx))"
+$null = Act $code2 $host2 "close"
+
+Write-Host "ALL TESTS PASSED" -ForegroundColor Green; exit 0 }
 else { Write-Host "$script:failed TEST(S) FAILED" -ForegroundColor Red; exit 1 }

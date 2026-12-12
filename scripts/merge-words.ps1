@@ -1,4 +1,4 @@
-# 合并词库 v2：wordpacks/v2/part*.txt → 去重 → 校验 → 生成 default.txt
+﻿# 合并词库 v2：wordpacks/v2/part*.txt → 去重 → 校验 → 生成 default.txt
 # 规则（第一轮 debug）：
 #   - 旧词库（default.txt 原内容 / batch*.txt）已废弃，只认 v2 批次
 #   - 每条释义必须 >= 140 字（配合老实人 15 秒阅读规则，目标 150 字）
@@ -60,10 +60,11 @@ if ($bad.Count) {
     Write-Host "[merge] issues ($($bad.Count), skipped):" -ForegroundColor Yellow
     $bad | Select-Object -First 30 | ForEach-Object { Write-Host "  $_" -ForegroundColor Yellow }
 }
-# 临时门槛 200（用户：先放200词上线，词量之后再补）；最终目标 1000，补词时改回
-$MIN_ENTRIES = 200
-if ($result.Count -lt $MIN_ENTRIES) {
-    Write-Host "[merge] FAIL: need >= $MIN_ENTRIES entries, got $($result.Count)" -ForegroundColor Red
+# 第二轮：趣味歧义词先行（用户：先找100词）；后续扩容时改回目标值
+$MinNeed = 100
+Write-Host "[merge] DEBUG count=$($result.Count) need=$MinNeed cmp=$($result.Count -lt $MinNeed)" -ForegroundColor Magenta
+if ($result.Count -lt $MinNeed) {
+    Write-Host "[merge] FAIL: need >= $MinNeed entries, got $($result.Count)" -ForegroundColor Red
     exit 1
 }
 Write-Host "[merge] OK" -ForegroundColor Green
