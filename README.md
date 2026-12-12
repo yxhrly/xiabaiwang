@@ -140,6 +140,7 @@ powershell -ExecutionPolicy Bypass -File scripts/run-tunnel.ps1   # 2) 正式隧
 - `scripts/run-tunnel.ps1`：日常启动正式隧道（token 读自 `.secrets/tunnel-token.txt`，不进命令行、不进 git）
 - 凭据都在 `E:\办公\AI产物\.secrets\`（仓库之外）：`cloudflare-token.txt`（权限：帐户/Cloudflare Tunnel/编辑 + 区域/DNS/编辑）、`tunnel-token.txt`（脚本生成）、`github-token.txt`
 - 仓库根 `CNAME` 文件 = Pages 自定义域名（GitHub Token 对 Pages 子资源无写权限，故走 git 推送生效）
+- **面板 MCP 一键部署**：`node scripts/mcp-deploy.js` —— 通过宝塔面板 MCP（Upload → 本地 TLS PUT（SPKI pin + sha256 校验）→ mv 到位 → `systemctl restart xiabaiwang` → 域名自检）把变更推上服务器；依赖 `%APPDATA%\btmcp\config.json`（`btmcp add` 生成）与面板「MCP 服务」的 IP 白名单/读写权限
 
 日常更新就是标准 git 流程（远端已配好）：
 
