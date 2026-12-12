@@ -278,6 +278,8 @@
 <body>
 <div id="app"></div>
 
+<script src="/offline.js"></script>
+<script src="/demo.js"></script>
 <script>
 "use strict";
 
@@ -287,6 +289,8 @@ let state = null;
 let draft = "";
 let lastJSON = "";
 let busy = false;
+let pendingRender = false; // 输入保护：输入框聚焦期间挂起重绘
+let pendingErr = null;
 let pollTimer = null;
 
 try { session = JSON.parse(localStorage.getItem("xbw_session") || "null"); } catch { session = null; }
@@ -411,6 +415,7 @@ function progressHTML() {
       <div class="round-tag">第 ${Math.min(state.roundIdx + 1, state.totalRounds)} / ${state.totalRounds} 轮</div>
       <div class="muted small">房间 ${esc(state.roomCode)} · ${state.players.map((p) => `${esc(p.name)} ${p.score}分`).join(" · ")}</div>
     </div>
+    ${state.notice ? `<div class="result-banner wrong" style="font-size:15px;padding:10px;margin-bottom:10px">📡 ${esc(state.notice)}</div>` : ""}
     <div class="progress"><i style="width:${pct}%"></i></div>`;
 }
 
@@ -744,7 +749,7 @@ function hostView(err) {
     body = `
       <div class="card fade">
         <div class="phase-title">✍️ 写解释阶段</div>
-        <div class="phase-sub">老实人照词义如实说，瞎掰人现场编。你（裁判）能实时看到每条解释，其他人看不到彼此的。</div>
+        <div class="phase-sub">老实人照词义如实说，瞎掰人现场编。已收到的解释会实时展示在这块大屏上。</div>
         ${hostWordStrip()}
         ${statusListHTML("explained")}
         ${s.entries && s.entries.length ? `
@@ -846,6 +851,16 @@ function landingView(err) {
         <div class="err" id="testErr">${err && err.includes("测试模式") ? esc(err) : ""}</div>
         <div class="btn-row" style="margin-top:4px"><button class="btn ghost" id="testBtn">进入测试模式 🧪</button></div>
       </div>
+      <div class="card">
+        <h3>🎲 线下模式（实体聚会辅助）</h3>
+        <div class="muted small" style="margin-bottom:12px">不建房间：抽身份（逐人传设备查看）→ 看解释 → 15 秒计时，三步配合线下桌游。</div>
+        <div class="btn-row" style="margin-top:0"><button class="btn ghost" id="offlineBtn">进入线下模式</button></div>
+      </div>
+      <div class="card">
+        <h3>🎬 演示模式（六人自动 · 视频宣传）</h3>
+        <div class="muted small" style="margin-bottom:12px">免密自动开房：六名玩家全程自动对局、每局 3 轮循环重开，横幅带宣传语和域名，直接录屏发布。</div>
+        <div class="btn-row" style="margin-top:0"><button class="btn ghost" id="demoBtn">进入演示模式</button></div>
+      </div>
       <div class="rules">
         每轮全场看<b>同一个冷僻词</b>：🧠 <b>大聪明</b>（公开身份）负责听解释并指认老实人；🔑 <b>老实人</b>看得到真实词义；🎲 其余人都是 <b>瞎掰人</b>，现场编。<br>
         指认对 → 大聪明 +老实人得分；指认错 → 只有被指认的瞎掰人得分；🟨 黄牌打中瞎掰人 -1、冤枉老实人 -3。<br>
@@ -855,6 +870,13 @@ function landingView(err) {
 }
 
 function render(err) {
+  // 输入保护：输入框聚焦时不重建 DOM（否则中文输入组字、光标都会被打断）
+  const ae = document.activeElement;
+  if (ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA")) {
+    pendingRender = true;
+    pendingErr = err;
+    return;
+  }
   let html;
   if (!session) {
     html = landingView(err);
@@ -1170,7 +1192,8 @@ async function startTest() {
     testLog(`自定义方案：${TEST.rounds} 轮 · 计分 2/2 · 黄牌开 · 大聪明随机`);
 
     for (let i = 1; i <= 6; i++) {
-      const j = await api("/api/join", { roomCode: TEST.roomCode, name: `测试${i}号` });
+      const demoName = typeof DEMO_NAMES !== "undefined" ? DEMO_NAMES[(i - 1) % DEMO_NAMES.length] : null;
+      const j = await api("/api/join", { roomCode: TEST.roomCode, name: TEST.demo && demoName ? demoName : `测试${i}号` });
       if (!j.ok) throw new Error(j.error || "玩家加入失败");
       TEST.players.push({ id: null, name: j.name, token: j.token });
       testLog(`玩家加入：${j.name}`);
@@ -1223,25 +1246,41 @@ async function testTick() {
           await testPost(p.id, "explain", { text });
         }
       } else if (s.phase === "accuse") {
-        const bluffer = s.players.find((p) => p.id !== s.chiefId && p.id !== s.honestId);
+        const honestId = Number(Object.keys(TEST.roles).find((id) => TEST.roles[id] && TEST.roles[id].role === "honest"));
+        const bluffer = s.players.find((p) => p.id !== s.chiefId && p.id !== honestId);
         if (s.warnEnabled && !s.warnUsed && bluffer) {
           if (s.roundIdx === 0) {
             await testPost(s.chiefId, "warn", { targetId: bluffer.id });
             testLog(`🟨 第 1 轮：黄牌打瞎掰人（-1 / +1 路径）`);
           } else if (s.roundIdx === 1) {
-            await testPost(s.chiefId, "warn", { targetId: s.honestId });
+            await testPost(s.chiefId, "warn", { targetId: honestId });
             testLog(`🟨 第 2 轮：黄牌冤枉老实人（-3 路径）`);
           }
         }
-        const target = s.roundIdx % 2 === 0 ? s.honestId : (bluffer ? bluffer.id : s.honestId);
+        const target = s.roundIdx % 2 === 0 ? honestId : (bluffer ? bluffer.id : honestId);
         const r = await testPost(s.chiefId, "accuse", { targetId: target });
         if (r && r.ok) {
-          testLog(`🎯 第 ${s.roundIdx + 1} 轮指认${target === s.honestId ? "老实人（猜对 +2/+2）" : "瞎掰人（猜错 +2）"}`);
+          testLog(`🎯 第 ${s.roundIdx + 1} 轮指认${target === honestId ? "老实人（猜对 +2/+2）" : "瞎掰人（猜错 +2）"}`);
         }
       } else if (s.phase === "reveal") {
         const r = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "next" });
         if (r.ok) testLog(`✅ 第 ${s.roundIdx + 1} 轮结算完成`);
       } else if (s.phase === "final") {
+        if (TEST.demo) {
+          const dboard = s.leaderboard.map((p) => `${p.name} ${p.score}`).join(" . ");
+          TEST.done = false;
+          testLog(`WINNER: ${(s.winners || []).join(", ")}`);
+          testLog(`SCORE: ${dboard}`);
+          testLog("next game in 5s...");
+          updateTestControls();
+          setTimeout(async () => {
+            if (!TEST.running || !TEST.demo) return;
+            const rr = await api("/api/action", { roomCode: TEST.roomCode, token: TEST.hostToken, type: "restart" });
+            if (rr.ok) { TEST.cachedRound = -1; TEST.roles = {}; testLog("new game starts!"); }
+          }, 5000);
+          scheduleTestTick(TEST.delay);
+          return;
+        }
         TEST.done = true;
         const sum = s.players.reduce((a, p) => a + p.score, 0);
         const board = s.leaderboard.map((p) => `${p.name} ${p.score}`).join(" · ");
@@ -1256,10 +1295,24 @@ async function testTick() {
   scheduleTestTick(TEST.delay);
 }
 
+/* 输入保护：失焦后补上被挂起的重绘；焦点移向按钮/链接时不打断（让点击自己触发渲染） */
+document.addEventListener("focusout", (e) => {
+  if (!pendingRender) return;
+  const to = e.relatedTarget;
+  if (to && to.closest && to.closest("button, a, input, textarea")) return;
+  if (document.activeElement && (document.activeElement.tagName === "INPUT" || document.activeElement.tagName === "TEXTAREA")) return;
+  const e2 = pendingErr;
+  pendingRender = false;
+  pendingErr = null;
+  render(e2);
+}, true);
+
 /* ---- 启动 ---- */
 
 (async function boot() {
   const params = new URLSearchParams(location.search);
+  if (params.get("mode") === "offline") { renderOffline(); return; }
+  if (params.get("mode") === "demo") { renderDemoConsole(); TEST.demo = true; startTest(); return; }
 
   // 测试模式：?test=1，需要先通过密码验证（sessionStorage 标记）
   if (params.get("test") === "1") {

@@ -155,6 +155,31 @@ public final class GameServer {
                     }
                     return;
                 }
+                case "/api/offline-draw": {
+                    Map<String, String> p2 = query(ex.getRequestURI().getRawQuery());
+                    int n = 4;
+                    try {
+                        n = Integer.parseInt(p2.getOrDefault("players", "4"));
+                    } catch (NumberFormatException ignore) {
+                        n = 4;
+                    }
+                    n = Math.max(2, Math.min(9, n));
+                    WordBook.Word w = book.random();
+                    java.util.ArrayList<Integer> ids = new java.util.ArrayList<>();
+                    for (int i = 1; i <= n; i++) ids.add(i);
+                    java.util.Collections.shuffle(ids, java.util.concurrent.ThreadLocalRandom.current());
+                    Map<String, Object> o = new LinkedHashMap<>();
+                    Map<String, Object> wm = new LinkedHashMap<>();
+                    wm.put("w", w.w);
+                    wm.put("p", w.p);
+                    wm.put("m", w.m);
+                    o.put("word", wm);
+                    o.put("chiefId", ids.get(0));
+                    o.put("honestId", ids.get(1));
+                    o.put("players", n);
+                    sendJson(ex, 200, ok(o));
+                    return;
+                }
                 default:
                     sendJson(ex, 404, err("not found"));
                     return;
@@ -380,6 +405,7 @@ public final class GameServer {
                 if (!"lobby".equals(room.phase)) return "游戏已经开始";
                 if (room.players.size() < Room.MIN_PLAYERS) return "至少需要 " + Room.MIN_PLAYERS + " 人";
                 if (room.players.size() > Room.MAX_PLAYERS) return "最多 " + Room.MAX_PLAYERS + " 人";
+                if (!room.allOnline()) return "有玩家离线，等所有玩家上线后再开始";
                 room.roundIdx = 0;
                 room.startRound();
                 return null;

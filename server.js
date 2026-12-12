@@ -153,18 +153,65 @@ function explainers(room) {
   return room.players.filter((p) => p.id !== room.chiefId);
 }
 
-const allReady = (room) => room.players.every((p) => p.ready);
-const allExplained = (room) => explainers(room).every((p) => p.explained);
+/* ---------------- 离线判定（6 秒无心跳 = 离线） ----------------
+ * 离线者不参与游戏：不占重要身份、不阻塞看词/解释的完成条件；
+ * chief/honest 掉线时自动重新分配身份（只从在线玩家中抽）。 */
+
+const ONLINE_MS = 6000;
+const isOnline = (p, t) => now() - p.lastSeen < ONLINE_MS;
+const onlinePlayers = (room) => room.players.filter((p) => isOnline(p, now()));
+
+const allReady = (room) => onlinePlayers(room).every((p) => p.ready);
+const allExplained = (room) =>
+  explainers(room).filter((p) => isOnline(p, now())).every((p) => p.explained);
+
+/** 从在线池重新分配 chief/honest，清空本轮进度，回到看词阶段。 */
+function reassignRoles(room, pool) {
+  const chiefP = pool[Math.floor(Math.random() * pool.length)];
+  const rest = pool.filter((p) => p.id !== chiefP.id);
+  const honestP = rest[Math.floor(Math.random() * rest.length)];
+  const gone = room.players.filter((p) => !isOnline(p, now())).map((p) => p.name).join("、");
+  room.chiefId = chiefP.id;
+  room.honestId = honestP.id;
+  room.accusedId = null;
+  room.warnTargetId = null;
+  room.warnUsed = false;
+  room.players.forEach((p) => {
+    p.ready = false; p.explained = false; p.explanation = ""; p.warned = false; p.delta = 0;
+  });
+  room.phase = "read";
+  room.notice = `${gone} 离线，已重新分配身份（词不变，请重新看词）`;
+}
+
+/** 游戏进行中检测：重要身份离线 → 立即重抽。返回是否发生了重抽。 */
+function checkOffline(room) {
+  if (room.phase !== "read" && room.phase !== "explain" && room.phase !== "accuse") return false;
+  const t = now();
+  const c = chief(room);
+  const h = honest(room);
+  const chiefOff = c && !isOnline(c, t);
+  const honestOff = h && !isOnline(h, t);
+  if (!chiefOff && !honestOff) return false;
+  const pool = onlinePlayers(room);
+  if (pool.length < 2) {
+    room.notice = "重要身份玩家离线，等待其回来后重新发身份";
+    return false;
+  }
+  reassignRoles(room, pool);
+  return true;
+}
 
 /** read 全就绪 -> explain；explain 全交卷 -> accuse。 */
 function advanceIfReady(room) {
   if (room.phase === "read" && allReady(room)) {
     room.phase = "explain";
+    room.notice = null;
     touch(room);
     return true;
   }
   if (room.phase === "explain" && allExplained(room)) {
     room.phase = "accuse";
+    room.notice = null;
     touch(room);
     return true;
   }
@@ -185,6 +232,7 @@ function nextWord(room) {
 /** 开始新一轮：抽词（局内不重复）、指定大聪明与老实人。 */
 function startRound(room) {
   room.word = nextWord(room);
+  room.notice = null;
   const n = room.players.length;
 
   let chiefIdx;
@@ -343,6 +391,7 @@ function wordObj(room, withMeaning) {
 }
 
 function buildState(room, role, playerId) {
+  checkOffline(room); // 生成状态前先做离线检测（重要身份离线会触发重抽）
   const isHost = role === "host";
   const t = now();
 
@@ -365,8 +414,7 @@ function buildState(room, role, playerId) {
         ready: p.ready,
         explained: p.explained,
       };
-      const revealRoles = room.phase !== "lobby" &&
-        (room.phase === "reveal" || room.phase === "final" || isHost);
+      const revealRoles = room.phase === "reveal" || room.phase === "final";
       if (revealRoles) o.role = roleOf(room, p.id);
       if (isHost || room.phase === "reveal" || room.phase === "final") o.delta = p.delta;
       return o;
@@ -379,14 +427,14 @@ function buildState(room, role, playerId) {
   };
 
   if (room.phase !== "lobby" && room.phase !== "final" && room.word) {
-    state.word = wordObj(room, isHost); // 裁判（主设备）可以看到真实词义
+    state.word = wordObj(room, false); // 游戏桌是公开大屏：不下发真实词义
   }
-  if (isHost) state.honestId = room.honestId;
+  if (room.notice) state.notice = room.notice; // 离线重抽等系统提示（全员可见）
 
   if (room.phase === "read") {
-    state.pending = room.players.filter((p) => !p.ready).length;
+    state.pending = onlinePlayers(room).filter((p) => !p.ready).length;
   } else if (room.phase === "explain") {
-    state.pending = explainers(room).filter((p) => !p.explained).length;
+    state.pending = explainers(room).filter((p) => isOnline(p, now()) && !p.explained).length;
   }
 
   /* 玩家私有视角 */
@@ -479,6 +527,7 @@ function hostAction(room, type, data) {
       if (room.phase !== "lobby") return "游戏已经开始";
       if (room.players.length < MIN_PLAYERS) return `至少需要 ${MIN_PLAYERS} 人`;
       if (room.players.length > MAX_PLAYERS) return `最多 ${MAX_PLAYERS} 人`;
+      if (room.players.some((p) => !isOnline(p, now()))) return "有玩家离线，等所有玩家上线后再开始";
       room.roundIdx = 0;
       startRound(room);
       return null;
@@ -648,6 +697,20 @@ const server = http.createServer(async (req, res) => {
           player.lastSeen = now();
           return sendJson(res, 200, ok({ state: buildState(room, "player", player.id) }));
         }
+
+        // 线下模式：不建房间，直接抽词 + 抽身份（编号 1..N）
+        if (p === "/api/offline-draw") {
+          const n = Math.max(2, Math.min(9, parseInt(url.searchParams.get("players") || "4", 10) || 4));
+          const w = WORDS[Math.floor(Math.random() * WORDS.length)];
+          const ids = Array.from({ length: n }, (_, i) => i + 1);
+          for (let i = ids.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [ids[i], ids[j]] = [ids[j], ids[i]];
+          }
+          sendJson(res, 200, ok({ word: { w: w.w, p: w.p, m: w.m }, chiefId: ids[0], honestId: ids[1], players: n }));
+          return;
+        }
+
         return sendJson(res, 404, err("not found"));
       }
 

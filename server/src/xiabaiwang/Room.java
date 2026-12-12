@@ -66,6 +66,7 @@ public final class Room {
     public long hostLastSeen = System.currentTimeMillis();
 
     public String phase = "lobby";
+    public String notice; // offline-reassign banner
     public int roundIdx = 0;
     public final Settings settings = new Settings();
     public final List<Player> players = new ArrayList<>();
@@ -136,6 +137,7 @@ public final class Room {
     /** 开始新一轮：抽词（局内不重复）、指定大聪明与老实人。 */
     public void startRound() {
         word = nextWord();
+        notice = null;
         int n = players.size();
 
         int chiefIdx;
@@ -170,14 +172,69 @@ public final class Room {
         for (Player p : players) if (chiefId == null || p.id != chiefId) out.add(p);
         return out;
     }
+    /* ---------------- offline detection (6s no heartbeat = offline) ---------------- */
+
+    boolean isOnline(Player p) {
+        return System.currentTimeMillis() - p.lastSeen < 6000;
+    }
+
+    public boolean allOnline() {
+        for (Player p : players) if (!isOnline(p)) return false;
+        return true;
+    }
+
+    private List<Player> onlinePlayers() {
+        List<Player> out = new ArrayList<>();
+        for (Player p : players) if (isOnline(p)) out.add(p);
+        return out;
+    }
+
+    void checkOffline() {
+        if (!"read".equals(phase) && !"explain".equals(phase) && !"accuse".equals(phase)) return;
+        Player c = chief();
+        Player h = honest();
+        boolean chiefOff = c != null && !isOnline(c);
+        boolean honestOff = h != null && !isOnline(h);
+        if (!chiefOff && !honestOff) return;
+        List<Player> pool = onlinePlayers();
+        if (pool.size() < 2) {
+            notice = "重要身份玩家离线，等待其回来后重新发身份";
+            return;
+        }
+        reassignRoles(pool);
+    }
+
+    private void reassignRoles(List<Player> pool) {
+        Player chiefP = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+        List<Player> rest = new ArrayList<>();
+        for (Player p : pool) if (p.id != chiefP.id) rest.add(p);
+        Player honestP = rest.get(ThreadLocalRandom.current().nextInt(rest.size()));
+        StringBuilder gone = new StringBuilder();
+        for (Player p : players) {
+            if (!isOnline(p)) {
+                if (gone.length() > 0) gone.append(",");
+                gone.append(p.name);
+            }
+        }
+        chiefId = chiefP.id;
+        honestId = honestP.id;
+        accusedId = null;
+        warnTargetId = null;
+        warnUsed = false;
+        for (Player p : players) {
+            p.ready = false; p.explained = false; p.explanation = ""; p.warned = false; p.delta = 0;
+        }
+        phase = "read";
+        notice = gone + " 离线，已重新分配身份（词不变，请重新看词）";
+    }
 
     private boolean allReady() {
-        for (Player p : players) if (!p.ready) return false;
+        for (Player p : players) if (isOnline(p) && !p.ready) return false;
         return true;
     }
 
     private boolean allExplained() {
-        for (Player p : explainers()) if (!p.explained) return false;
+        for (Player p : explainers()) if (isOnline(p) && !p.explained) return false;
         return true;
     }
 
@@ -190,11 +247,13 @@ public final class Room {
     private boolean advanceIfReady() {
         if ("read".equals(phase) && allReady()) {
             phase = "explain";
+            notice = null;
             touch();
             return true;
         }
         if ("explain".equals(phase) && allExplained()) {
             phase = "accuse";
+            notice = null;
             touch();
             return true;
         }
@@ -360,6 +419,7 @@ public final class Room {
      * @param playerId 玩家视角时为该玩家 id；主设备为 null
      */
     public Map<String, Object> buildState(String role, Integer playerId) {
+        checkOffline(); // 状态生成前先做离线检测（重要身份离线会触发重抽）
         boolean isHost = "host".equals(role);
         Map<String, Object> s = obj();
         s.put("roomCode", code);
@@ -389,8 +449,7 @@ public final class Room {
             o.put("isMe", playerId != null && p.id == playerId);
             o.put("ready", p.ready);
             o.put("explained", p.explained);
-            boolean revealRoles = !"lobby".equals(phase)
-                    && ("reveal".equals(phase) || "final".equals(phase) || isHost);
+            boolean revealRoles = "reveal".equals(phase) || "final".equals(phase);
             if (revealRoles) o.put("role", roleOf(p.id));
             if (isHost || "reveal".equals(phase) || "final".equals(phase)) o.put("delta", p.delta);
             plist.add(o);
@@ -400,22 +459,19 @@ public final class Room {
         // 进度：read 缺几人点「看好了」，explain 缺几人没掰完
         int pending = 0;
         if ("read".equals(phase)) {
-            for (Player p : players) if (!p.ready) pending++;
+            for (Player p : players) if (isOnline(p) && !p.ready) pending++;
         } else if ("explain".equals(phase)) {
-            for (Player p : explainers()) if (!p.explained) pending++;
+            for (Player p : explainers()) if (isOnline(p) && !p.explained) pending++;
         }
         s.put("pending", pending);
 
         if (!"lobby".equals(phase) && !"final".equals(phase) && word != null) {
             Map<String, Object> wobj = wordObj();
-            if (isHost) wobj.put("m", word.m); // 裁判（主设备）可以看到真实词义
-            s.put("word", wobj);
+            s.put("word", wobj); // public display never gets the real meaning (reveal carries it)
         }
-        // 大聪明身份公开（原版规则），老实人只在揭晓时公开
+        // chief identity is public; honest only revealed at reveal/final
         s.put("chiefId", chiefId);
-        if (isHost) {
-            s.put("honestId", honestId);
-        }
+        if (notice != null) s.put("notice", notice);
         s.put("accusedId", accusedId);
         s.put("warnUsed", warnUsed);
         s.put("warnEnabled", settings.warnEnabled);
